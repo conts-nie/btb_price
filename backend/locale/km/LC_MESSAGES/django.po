@@ -1,0 +1,1180 @@
+# Khmer translations for BTB Price Guide.
+msgid ""
+msgstr ""
+"Project-Id-Version: BTB Price Guide\n"
+"Language: km\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "$ Dollar"
+msgstr "$ ដុល្លារ"
+
+msgid "%(count)s flagged by checks"
+msgstr "មានសញ្ញាព្រមាន %(count)s ពីការពិនិត្យស្វ័យប្រវត្តិ"
+
+msgid "%(new_today)s new today · %(verified)s verified"
+msgstr "ថ្មី %(new_today)s ថ្ងៃនេះ · ផ្ទៀងផ្ទាត់ %(verified)s នាក់"
+
+msgid "%(obj)s cannot be deleted"
+msgstr "មិនអាចលុប %(obj)s បានទេ"
+
+msgid "A higher price is not proof of overcharging, since quality and place matter. Use it as a reason to ask or compare."
+msgstr "តម្លៃខ្ពស់ជាងធម្មតាមិនមែនជាភស្តុតាងនៃការលក់ថ្លៃជ្រុលទេ ព្រោះគុណភាព និងទីតាំងមានភាពខុសគ្នា។ សូមប្រើជាព័ត៌មានសម្រាប់សួរ ឬប្រៀបធៀប។"
+
+msgid "A moderator checks every price before it appears"
+msgstr "អ្នកត្រួតពិនិត្យពិនិត្យរាល់តម្លៃមុនពេលបង្ហាញ"
+
+msgid "A moderator checks the place before it appears for everyone."
+msgstr "អ្នកត្រួតពិនិត្យនឹងពិនិត្យទីតាំងនេះមុនពេលបង្ហាញដល់អ្នកគ្រប់គ្នា។"
+
+msgid "A moderator will add it to the list."
+msgstr "អ្នកត្រួតពិនិត្យនឹងបន្ថែមវាទៅក្នុងបញ្ជី។"
+
+msgid "A price only counts after a moderator has looked at it and approved it."
+msgstr "តម្លៃមួយនឹងត្រូវបានរាប់បញ្ចូលលុះត្រាតែអ្នកត្រួតពិនិត្យបានពិនិត្យ និងអនុម័តរួច។"
+
+msgid "A receipt or a menu helps moderators check the price. JPG, PNG or WebP, up to 5 MB."
+msgstr "វិក្កយបត្រ ឬបញ្ជីតម្លៃជួយអ្នកត្រួតពិនិត្យផ្ទៀងផ្ទាត់តម្លៃ។ JPG, PNG ឬ WebP អតិបរមា 5 MB។"
+
+msgid "A street in Battambang"
+msgstr "ផ្លូវមួយនៅក្រុងបាត់ដំបង"
+
+msgid "A student thesis project"
+msgstr "គម្រោងនិក្ខេបបទនិស្សិត"
+
+msgid "About this project"
+msgstr "អំពីគម្រោងនេះ"
+
+msgid "Account"
+msgstr "គណនី"
+
+msgid "Actions"
+msgstr "សកម្មភាព"
+
+msgid "Activate"
+msgstr "បើកដំណើរការ"
+
+msgid "Activate %(username)s?"
+msgstr "តើចង់បើកដំណើរការគណនី %(username)s មែនទេ?"
+
+msgid "Active"
+msgstr "សកម្ម"
+
+msgid "Add %(item_type)s"
+msgstr "បន្ថែម%(item_type)s"
+
+msgid "Add a photo"
+msgstr "បន្ថែមរូបភាព"
+
+msgid "Add banner"
+msgstr "បន្ថែមផ្ទាំងផ្សព្វផ្សាយ"
+
+msgid "Add user"
+msgstr "បន្ថែមអ្នកប្រើប្រាស់"
+
+msgid "Admin dashboard"
+msgstr "ផ្ទាំងគ្រប់គ្រង"
+
+msgid "Admin verified"
+msgstr "បានផ្ទៀងផ្ទាត់ដោយអ្នកគ្រប់គ្រង"
+
+msgid "All"
+msgstr "ទាំងអស់"
+
+msgid "All categories"
+msgstr "គ្រប់ប្រភេទ"
+
+msgid "All of Battambang"
+msgstr "ទូទាំងខេត្តបាត់ដំបង"
+
+msgid "All pending"
+msgstr "កំពុងរង់ចាំទាំងអស់"
+
+msgid "Already have an account?"
+msgstr "មានគណនីរួចហើយ?"
+
+msgid "Any valid-looking number works. This only works on your own computer."
+msgstr "លេខទូរស័ព្ទត្រឹមត្រូវណាមួយក៏អាចប្រើបាន។ មុខងារនេះដំណើរការតែលើកុំព្យូទ័ររបស់អ្នកប៉ុណ្ណោះ។"
+
+msgid "Anyone can quote a price. Here is how we keep the numbers honest."
+msgstr "អ្នកណាក៏អាចប្រាប់តម្លៃបានដែរ។ នេះជារបៀបដែលយើងរក្សាទិន្នន័យឱ្យមានភាពស្មោះត្រង់។"
+
+msgid "Apply"
+msgstr "អនុវត្ត"
+
+msgid "Approve"
+msgstr "អនុម័ត"
+
+msgid "Approved"
+msgstr "បានអនុម័ត"
+
+msgid "Approved prices"
+msgstr "តម្លៃបានអនុម័ត"
+
+msgid "Are the prices guaranteed?"
+msgstr "តើតម្លៃទាំងនេះត្រូវបានធានាដែរឬទេ?"
+
+msgid "Area"
+msgstr "តំបន់"
+
+msgid "Areas"
+msgstr "តំបន់"
+
+msgid "At least 8 characters. Not too common, not only numbers."
+msgstr "យ៉ាងតិច ៨ តួអក្សរ មិនសាមញ្ញពេក និងមិនមែនមានតែលេខទេ។"
+
+msgid "Automatic checks"
+msgstr "ការពិនិត្យស្វ័យប្រវត្តិ"
+
+msgid "Average"
+msgstr "មធ្យម"
+
+msgid "Average price, high to low"
+msgstr "តម្លៃមធ្យម ពីខ្ពស់ទៅទាប"
+
+msgid "Average price, low to high"
+msgstr "តម្លៃមធ្យម ពីទាបទៅខ្ពស់"
+
+msgid "Back to review queue"
+msgstr "ត្រឡប់ទៅបញ្ជីត្រួតពិនិត្យ"
+
+msgid "Back to users"
+msgstr "ត្រឡប់ទៅបញ្ជីអ្នកប្រើប្រាស់"
+
+msgid "Banners"
+msgstr "ផ្ទាំងផ្សព្វផ្សាយ"
+
+msgid "Battambang"
+msgstr "បាត់ដំបង"
+
+msgid "Battambang City, Cambodia"
+msgstr "ក្រុងបាត់ដំបង ប្រទេសកម្ពុជា"
+
+msgid "Browse"
+msgstr "រកមើលតម្លៃ"
+
+msgid "Browse by category"
+msgstr "រកមើលតាមប្រភេទ"
+
+msgid "Browse prices"
+msgstr "រកមើលតម្លៃទំនិញ"
+
+msgid "Built with Django, PostgreSQL and Bootstrap"
+msgstr "បង្កើតឡើងដោយប្រើ Django, PostgreSQL និង Bootstrap"
+
+msgid "By"
+msgstr "ដោយ"
+
+msgid "Cancel"
+msgstr "បោះបង់"
+
+msgid "Categories"
+msgstr "ប្រភេទ"
+
+msgid "Category"
+msgstr "ប្រភេទ"
+
+msgid "Change the details of %(username)s."
+msgstr "កែប្រែព័ត៌មានលម្អិតរបស់ %(username)s។"
+
+msgid "Check price"
+msgstr "ពិនិត្យតម្លៃ"
+
+msgid "Choose or create item"
+msgstr "ជ្រើសរើស ឬបង្កើតទំនិញ"
+
+msgid "Clear search"
+msgstr "សម្អាតការស្វែងរក"
+
+msgid "Close"
+msgstr "បិទ"
+
+msgid "Close sidebar"
+msgstr "បិទរបារចំហៀង"
+
+msgid "Code expires in"
+msgstr "លេខកូដនឹងផុតកំណត់ក្នុងរយៈពេល"
+
+msgid "Code for"
+msgstr "លេខកូដសម្រាប់"
+
+msgid "Comment"
+msgstr "មតិយោបល់"
+
+msgid "Comments"
+msgstr "មតិយោបល់"
+
+msgid "Compared with approved prices:"
+msgstr "ប្រៀបធៀបជាមួយតម្លៃដែលបានអនុម័ត៖"
+
+msgid "Confirm reject"
+msgstr "បញ្ជាក់ការបដិសេធ"
+
+msgid "Contributors"
+msgstr "អ្នករួមចំណែក"
+
+msgid "Contributors share what they paid, moderators check every report, and automatic checks catch typing mistakes, so the numbers stay honest."
+msgstr "អ្នករួមចំណែកចែករំលែកតម្លៃដែលពួកគេបានបង់ អ្នកត្រួតពិនិត្យពិនិត្យរាល់របាយការណ៍ ហើយប្រព័ន្ធស្វ័យប្រវត្តិជួយចាប់កំហុសវាយលេខ ដើម្បីឱ្យទិន្នន័យមានភាពត្រឹមត្រូវ។"
+
+msgid "Could not get your location. Tap the map instead."
+msgstr "មិនអាចរកទីតាំងរបស់អ្នកបានទេ។ សូមចុចលើផែនទីជំនួសវិញ។"
+
+msgid "Create account"
+msgstr "បង្កើតគណនី"
+
+msgid "Create an account"
+msgstr "បង្កើតគណនី"
+
+msgid "Create an account for a contributor or moderator."
+msgstr "បង្កើតគណនីសម្រាប់អ្នករួមចំណែក ឬអ្នកត្រួតពិនិត្យ។"
+
+msgid "Create an account, confirm your phone number through the Telegram bot, then open \"Submit a price\". Choose the item and the place, enter what you paid, and add a photo of the receipt or menu if you have one. If your item or place is not in the list, you can add a new one and a moderator will review it."
+msgstr "បង្កើតគណនី បញ្ជាក់លេខទូរស័ព្ទតាម Telegram bot រួចបើកទំព័រ «បញ្ជូនតម្លៃ»។ ជ្រើសរើសទំនិញ និងទីតាំង បញ្ចូលតម្លៃដែលអ្នកបានបង់ និងបន្ថែមរូបភាពវិក្កយបត្រប្រសិនបើមាន។ បើទំនិញ ឬទីតាំងមិនមានក្នុងបញ្ជី អ្នកអាចស្នើបន្ថែមថ្មីបាន។"
+
+msgid "Create user"
+msgstr "បង្កើតអ្នកប្រើប្រាស់"
+
+msgid "Create your account"
+msgstr "បង្កើតគណនីថ្មី"
+
+msgid "Currency"
+msgstr "រូបិយប័ណ្ណ"
+
+msgid "Current image"
+msgstr "រូបភាពបច្ចុប្បន្ន"
+
+msgid "Dashboard"
+msgstr "ផ្ទាំងគ្រប់គ្រង"
+
+msgid "Date"
+msgstr "កាលបរិច្ឆេទ"
+
+msgid "Deactivate"
+msgstr "បិទដំណើរការ"
+
+msgid "Deactivate %(username)s?"
+msgstr "តើចង់បិទដំណើរការគណនី %(username)s មែនទេ?"
+
+msgid "Decision"
+msgstr "ការសម្រេចចិត្ត"
+
+msgid "Delete"
+msgstr "លុប"
+
+msgid "Delete %(obj)s?"
+msgstr "តើអ្នកពិតជាចង់លុប %(obj)s មែនទេ?"
+
+msgid "Delete this banner?"
+msgstr "តើអ្នកពិតជាចង់លុបផ្ទាំងផ្សព្វផ្សាយនេះមែនទេ?"
+
+msgid "Did not get a code?"
+msgstr "មិនទទួលបានលេខកូដទេ?"
+
+msgid "Digit"
+msgstr "ខ្ទង់ទី"
+
+msgid "Directions"
+msgstr "ផែនទី"
+
+msgid "Directions link"
+msgstr "តំណផែនទី"
+
+msgid "Edit"
+msgstr "កែសម្រួល"
+
+msgid "Edit %(item_type)s"
+msgstr "កែសម្រួល%(item_type)s"
+
+msgid "Edit banner"
+msgstr "កែសម្រួលផ្ទាំងផ្សព្វផ្សាយ"
+
+msgid "Edit it instead, for example to rename or hide it."
+msgstr "សូមកែសម្រួលជំនួសវិញ ដូចជាប្តូរឈ្មោះ ឬលាក់វា។"
+
+msgid "Edit price"
+msgstr "កែសម្រួលតម្លៃ"
+
+msgid "Edit price or details"
+msgstr "កែសម្រួលតម្លៃ ឬព័ត៌មានលម្អិត"
+
+msgid "Edit this place"
+msgstr "កែសម្រួលទីតាំងនេះ"
+
+msgid "Edit user"
+msgstr "កែសម្រួលអ្នកប្រើប្រាស់"
+
+msgid "Email"
+msgstr "អ៊ីមែល"
+
+msgid "Enter your 6-digit code"
+msgstr "បញ្ចូលលេខកូដ ៦ ខ្ទង់របស់អ្នក"
+
+msgid "Enter your code"
+msgstr "បញ្ចូលលេខកូដ"
+
+msgid "Enter your phone number"
+msgstr "បញ្ចូលលេខទូរស័ព្ទរបស់អ្នក"
+
+msgid "Every price is checked by a moderator"
+msgstr "រាល់តម្លៃទាំងអស់ត្រូវបានត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង"
+
+msgid "Every price is reviewed before it counts, and unusual ones are flagged for a closer look."
+msgstr "រាល់តម្លៃត្រូវបានត្រួតពិនិត្យមុនពេលគណនា ហើយតម្លៃខុសប្រក្រតីនឹងត្រូវបានសម្គាល់ដើម្បីពិនិត្យបន្ថែម។"
+
+msgid "Every price reviewed by a moderator"
+msgstr "រាល់តម្លៃត្រូវបានត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង"
+
+msgid "Everyone who posts a price confirms their phone number through Telegram first."
+msgstr "អ្នករាល់គ្នាដែលបញ្ជូនតម្លៃត្រូវផ្ទៀងផ្ទាត់លេខទូរស័ព្ទតាម Telegram ជាមុនសិន។"
+
+msgid "Evidence"
+msgstr "ភស្តុតាង"
+
+msgid "Explore"
+msgstr "រុករក"
+
+msgid "Fair prices. Confident choices."
+msgstr "តម្លៃសមរម្យ ជម្រើសដោយទំនុកចិត្ត។"
+
+msgid "Few reports so far"
+msgstr "របាយការណ៍នៅមានតិច"
+
+msgid "Few reports so far, treat this range with care"
+msgstr "របាយការណ៍នៅមានតិច សូមពិចារណាចន្លោះតម្លៃនេះដោយប្រុងប្រយ័ត្ន"
+
+msgid "Flag"
+msgstr "សញ្ញាព្រមាន"
+
+msgid "Flagged"
+msgstr "មានសញ្ញាព្រមាន"
+
+msgid "Flagged."
+msgstr "មានសញ្ញាព្រមាន។"
+
+msgid "Frequently asked questions"
+msgstr "សំណួរដែលសួរញឹកញាប់"
+
+msgid "Get a new code"
+msgstr "យកលេខកូដថ្មី"
+
+msgid "Get my code"
+msgstr "យកលេខកូដរបស់ខ្ញុំ"
+
+msgid "Help others by reporting what you paid."
+msgstr "ជួយអ្នកដទៃដោយរាយការណ៍តម្លៃដែលអ្នកបានបង់។"
+
+msgid "Hide"
+msgstr "លាក់"
+
+msgid "Hide password"
+msgstr "លាក់ពាក្យសម្ងាត់"
+
+msgid "Highest"
+msgstr "ខ្ពស់បំផុត"
+
+msgid "Homepage banners"
+msgstr "ផ្ទាំងផ្សព្វផ្សាយទំព័រដើម"
+
+msgid "How do I add a price?"
+msgstr "តើខ្ញុំត្រូវបន្ថែមតម្លៃដោយរបៀបណា?"
+
+msgid "How it works"
+msgstr "របៀបដំណើរការ"
+
+msgid "How much?"
+msgstr "តម្លៃប៉ុន្មាន?"
+
+msgid "How old can a price be?"
+msgstr "តើតម្លៃមានសុពលភាពប៉ុន្មានថ្ងៃ?"
+
+msgid "I checked this price and it is correct"
+msgstr "ខ្ញុំបានពិនិត្យតម្លៃនេះហើយ វាត្រឹមត្រូវ"
+
+msgid "If you change the number, tick this only after checking it yourself."
+msgstr "ប្រសិនបើអ្នកប្តូរលេខ សូមធីកប្រអប់នេះលុះត្រាតែបានពិនិត្យដោយខ្លួនឯង។"
+
+msgid "Image"
+msgstr "រូបភាព"
+
+msgid "Inactive"
+msgstr "អសកម្ម"
+
+msgid "It is added at the end of the slider."
+msgstr "វានឹងត្រូវបានបន្ថែមនៅចុងបញ្ចប់នៃផ្ទាំងរំកិល។"
+
+msgid "Item"
+msgstr "ទំនិញ"
+
+msgid "Items"
+msgstr "ទំនិញ"
+
+msgid "Items tracked"
+msgstr "មុខទំនិញតាមដាន"
+
+msgid "Joined"
+msgstr "ថ្ងៃចូលរួម"
+
+msgid "Khmer"
+msgstr "ភាសាខ្មែរ"
+
+msgid "Know the fair price before you pay."
+msgstr "ដឹងតម្លៃសមរម្យនៅបាត់ដំបង មុនពេលអ្នកទិញ។"
+
+msgid "Language"
+msgstr "ភាសា"
+
+msgid "Last login"
+msgstr "ចូលប្រើចុងក្រោយ"
+
+msgid "Latest approved prices"
+msgstr "តម្លៃថ្មីៗដែលបានអនុម័ត"
+
+msgid "Latest pending"
+msgstr "របាយការណ៍កំពុងរង់ចាំថ្មីៗ"
+
+msgid "Latest submissions"
+msgstr "របាយការណ៍ចុងក្រោយ"
+
+msgid "Leave empty if the user will add it later."
+msgstr "ទុកទទេ ប្រសិនបើអ្នកប្រើនឹងបន្ថែមនៅពេលក្រោយ។"
+
+msgid "Leave empty to keep the current password."
+msgstr "ទុកទទេដើម្បីរក្សាពាក្យសម្ងាត់បច្ចុប្បន្ន។"
+
+msgid "Leave the image field empty to keep the current image."
+msgstr "ទុកប្រអប់រូបភាពទទេដើម្បីរក្សារូបភាពបច្ចុប្បន្ន។"
+
+msgid "Letters and numbers. For example Muri Fredd."
+msgstr "អក្សរ និងលេខ។ ឧទាហរណ៍ Muri Fredd។"
+
+msgid "Letters, numbers and . _ - only. No spaces."
+msgstr "អក្សរ លេខ និង . _ - ប៉ុណ្ណោះ។ គ្មានដកឃ្លា។"
+
+msgid "Like"
+msgstr "ចូលចិត្ត"
+
+msgid "Link"
+msgstr "តំណភ្ជាប់"
+
+msgid "Locations"
+msgstr "ទីតាំង"
+
+msgid "Log in"
+msgstr "ចូលគណនី"
+
+msgid "Log in to submit prices and see your reports."
+msgstr "ចូលគណនីដើម្បីបញ្ជូនតម្លៃ និងមើលរបាយការណ៍របស់អ្នក។"
+
+msgid "Log in with the phone number you registered with"
+msgstr "ចូលប្រើដោយប្រើលេខទូរស័ព្ទដែលអ្នកបានចុះឈ្មោះ"
+
+msgid "Log out"
+msgstr "ចាកចេញ"
+
+msgid "Login"
+msgstr "ចូលគណនី"
+
+msgid "Look up a price"
+msgstr "ស្វែងរកតម្លៃ"
+
+msgid "Lowest"
+msgstr "ទាបបំផុត"
+
+msgid "Made for Battambang"
+msgstr "បង្កើតឡើងសម្រាប់បាត់ដំបង"
+
+msgid "Made for Battambang City"
+msgstr "បង្កើតឡើងសម្រាប់ក្រុងបាត់ដំបង"
+
+msgid "Management"
+msgstr "ការគ្រប់គ្រង"
+
+msgid "Map. Tap to drop a pin on the place."
+msgstr "ផែនទី។ ចុចដើម្បីដាក់ម្ជុលលើទីតាំង។"
+
+msgid "Median"
+msgstr "តម្លៃកណ្តាល"
+
+msgid "Moderator"
+msgstr "អ្នកត្រួតពិនិត្យ"
+
+msgid "Moderator Portal"
+msgstr "ផ្ទាំងអ្នកគ្រប់គ្រង"
+
+msgid "Moderator navigation"
+msgstr "ម៉ឺនុយអ្នកគ្រប់គ្រង"
+
+msgid "Moderators"
+msgstr "អ្នកត្រួតពិនិត្យ"
+
+msgid "Moderators check it"
+msgstr "អ្នកត្រួតពិនិត្យពិនិត្យវា"
+
+msgid "Move down"
+msgstr "រំកិលចុះក្រោម"
+
+msgid "Move up"
+msgstr "រំកិលឡើងលើ"
+
+msgid "My account"
+msgstr "គណនីរបស់ខ្ញុំ"
+
+msgid "My submissions"
+msgstr "តម្លៃដែលបានបញ្ជូន"
+
+msgid "Name"
+msgstr "ឈ្មោះ"
+
+msgid "Need item"
+msgstr "ត្រូវភ្ជាប់ទំនិញ"
+
+msgid "New here?"
+msgstr "ទើបមកថ្មីមែនទេ?"
+
+msgid "New item suggestion"
+msgstr "ស្នើទំនិញថ្មី"
+
+msgid "New place"
+msgstr "ទីតាំងថ្មី"
+
+msgid "Next"
+msgstr "បន្ទាប់"
+
+msgid "No approved prices yet for this item. Prices appear here once a moderator approves them."
+msgstr "មិនទាន់មានតម្លៃដែលបានអនុម័តសម្រាប់ទំនិញនេះទេ។ តម្លៃនឹងបង្ហាញនៅទីនេះបន្ទាប់ពីអ្នកគ្រប់គ្រងអនុម័ត។"
+
+msgid "No banners yet. Click \"Add banner\" to create the first one."
+msgstr "មិនទាន់មានផ្ទាំងផ្សព្វផ្សាយទេ។ សូមចុច «បន្ថែមផ្ទាំងផ្សព្វផ្សាយ» ដើម្បីបង្កើតដំបូង។"
+
+msgid "No categories yet. Add some in the admin."
+msgstr "មិនទាន់មានប្រភេទទំនិញទេ។ សូមបន្ថែមនៅក្នុងផ្ទាំងគ្រប់គ្រង។"
+
+msgid "No comments yet. Be the first."
+msgstr "មិនទាន់មានមតិយោបល់ទេ។ ក្លាយជាអ្នកដំបូង។"
+
+msgid "No items match your search. Try another word or clear the filters."
+msgstr "រកមិនឃើញទំនិញដែលត្រូវនឹងការស្វែងរកទេ។ សូមសាកល្បងពាក្យផ្សេង ឬសម្អាតតម្រង។"
+
+msgid "No photo"
+msgstr "គ្មានរូបភាព"
+
+msgid "No prices yet"
+msgstr "មិនទាន់មានតម្លៃទេ"
+
+msgid "No submissions yet."
+msgstr "មិនទាន់មានរបាយការណ៍ទេ។"
+
+msgid "No users found."
+msgstr "រកមិនឃើញអ្នកប្រើប្រាស់ទេ។"
+
+msgid "No. Prices are reported by users and checked by moderators, so use them as a guide, not a guarantee. A seller can always charge a different price on the day."
+msgstr "ទេ។ តម្លៃត្រូវបានរាយការណ៍ដោយអ្នកប្រើប្រាស់ និងត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង ដូច្នេះសូមប្រើជាព័ត៌មានណែនាំ មិនមែនជាការធានាទេ។ អ្នកលក់អាចគិតតម្លៃខុសគ្នាតាមជាក់ស្តែង។"
+
+msgid "Not added"
+msgstr "មិនទាន់បន្ថែម"
+
+msgid "Not approved"
+msgstr "មិនទាន់អនុម័ត"
+
+msgid "Not needed for moderators"
+msgstr "មិនចាំបាច់សម្រាប់អ្នកត្រួតពិនិត្យ"
+
+msgid "Not verified"
+msgstr "មិនទាន់ផ្ទៀងផ្ទាត់"
+
+msgid "Nothing found. Try another name, or tap the map."
+msgstr "រកមិនឃើញទេ។ សូមសាកល្បងឈ្មោះផ្សេង ឬចុចលើផែនទី។"
+
+msgid "Nothing here yet."
+msgstr "មិនទាន់មានទិន្នន័យនៅទីនេះទេ។"
+
+msgid "Nothing here yet. Click \"Add %(item_type)s\"."
+msgstr "មិនទាន់មានទិន្នន័យនៅទីនេះទេ។ សូមចុច «បន្ថែម%(item_type)s»។"
+
+msgid "Nothing to review here."
+msgstr "គ្មានអ្វីត្រូវត្រួតពិនិត្យនៅទីនេះទេ។"
+
+msgid "Nothing waiting for review."
+msgstr "គ្មានរបាយការណ៍កំពុងរង់ចាំត្រួតពិនិត្យទេ។"
+
+msgid "Only JPG, PNG or WebP photos are allowed."
+msgstr "អនុញ្ញាតតែរូបភាពប្រភេទ JPG, PNG ឬ WebP ប៉ុណ្ណោះ។"
+
+msgid "Only a superuser can change a role, and not for their own account."
+msgstr "មានតែអ្នកគ្រប់គ្រងជាន់ខ្ពស់ប៉ុណ្ណោះដែលអាចប្តូរតួនាទីបាន ហើយមិនអាចប្តូរសម្រាប់គណនីខ្លួនឯងទេ។"
+
+msgid "Only approved prices from the last 90 days are used in the averages and the fair-price check, so old prices do not mislead you."
+msgstr "មានតែតម្លៃដែលបានអនុម័តក្នុងរយៈពេល ៩០ ថ្ងៃចុងក្រោយប៉ុណ្ណោះដែលត្រូវបានប្រើសម្រាប់គណនាតម្លៃមធ្យម និងពិនិត្យតម្លៃសមរម្យ។"
+
+msgid "Only prices from the last 90 days are used, so old prices do not mislead you."
+msgstr "ប្រើតែតម្លៃក្នុងរយៈពេល ៩០ ថ្ងៃចុងក្រោយប៉ុណ្ណោះ ដើម្បីកុំឱ្យតម្លៃចាស់នាំឱ្យភាន់ច្រឡំ។"
+
+msgid "Open Telegram"
+msgstr "បើក Telegram"
+
+msgid "Open in Google Maps"
+msgstr "បើកក្នុង Google Maps"
+
+msgid "Optional. You can leave it empty and add it later."
+msgstr "មិនបាច់ក៏បាន។ អ្នកអាចទុកទទេ ហើយបន្ថែមនៅពេលក្រោយ។"
+
+msgid "Other records still use it:"
+msgstr "ទិន្នន័យផ្សេងទៀតនៅតែប្រើប្រាស់វា៖"
+
+msgid "Overview"
+msgstr "ទិដ្ឋភាពទូទៅ"
+
+msgid "Page %(num)s of %(total)s"
+msgstr "ទំព័រ %(num)s នៃ %(total)s"
+
+msgid "Pages"
+msgstr "ទំព័រ"
+
+msgid "Password"
+msgstr "ពាក្យសម្ងាត់"
+
+msgid "Pending"
+msgstr "កំពុងរង់ចាំ"
+
+msgid "Pending review"
+msgstr "កំពុងរង់ចាំត្រួតពិនិត្យ"
+
+msgid "People who live in or visit Battambang. Everyone who posts a price confirms their phone number through Telegram first, and a moderator checks each price before it appears."
+msgstr "អ្នកដែលរស់នៅ ឬមកទស្សនាខេត្តបាត់ដំបង។ អ្នករាល់គ្នាដែលបញ្ជូនតម្លៃត្រូវផ្ទៀងផ្ទាត់លេខទូរស័ព្ទតាម Telegram ជាមុនសិន ហើយអ្នកត្រួតពិនិត្យពិនិត្យរាល់តម្លៃមុនពេលបង្ហាញ។"
+
+msgid "Phone"
+msgstr "លេខទូរស័ព្ទ"
+
+msgid "Phone and role"
+msgstr "លេខទូរស័ព្ទ និងតួនាទី"
+
+msgid "Phone number"
+msgstr "លេខទូរស័ព្ទ"
+
+msgid "Phone, role and status"
+msgstr "លេខទូរស័ព្ទ តួនាទី និងស្ថានភាព"
+
+msgid "Photo"
+msgstr "រូបភាព"
+
+msgid "Photo attached"
+msgstr "មានរូបភាពភ្ជាប់មកជាមួយ"
+
+msgid "Photo preview"
+msgstr "មើលរូបភាពជាមុន"
+
+msgid "Pin saved. Drag it to adjust."
+msgstr "បានរក្សាទុកម្ជុល។ អ្នកអាចអូសដើម្បីកែតម្រូវបាន។"
+
+msgid "Place"
+msgstr "ទីកន្លែង"
+
+msgid "Place and price"
+msgstr "ទីតាំង និងតម្លៃ"
+
+msgid "Place:"
+msgstr "ទីតាំង៖"
+
+msgid "Places"
+msgstr "ទីតាំង"
+
+msgid "Previous"
+msgstr "មុន"
+
+msgid "Price"
+msgstr "តម្លៃ"
+
+msgid "Price summary"
+msgstr "សង្ខេបតម្លៃ"
+
+msgid "Price you were quoted"
+msgstr "តម្លៃដែលអ្នកត្រូវបានគេប្រាប់"
+
+msgid "Prices"
+msgstr "តម្លៃ"
+
+msgid "Prices are reported by users and checked by moderators. Use them as a guide, not a guarantee."
+msgstr "តម្លៃត្រូវបានរាយការណ៍ដោយអ្នកប្រើប្រាស់ និងត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង។ សូមប្រើជាការណែនាំ មិនមែនជាការធានាទេ។"
+
+msgid "Prices that look far too high or too low, and repeated reports, are flagged for a second look."
+msgstr "តម្លៃដែលខ្ពស់ ឬទាបខុសប្រក្រតីខ្លាំង និងរបាយការណ៍ស្ទួន នឹងត្រូវបានសម្គាល់ដើម្បីពិនិត្យឡើងវិញ។"
+
+msgid "Prices wait for a moderator before they count. Automatic checks flag a price that is far from the usual range, for example an extra zero, or the same price reported twice in a day. A moderator then confirms it or rejects it, and you can see the reason in your submissions."
+msgstr "តម្លៃត្រូវរង់ចាំអ្នកត្រួតពិនិត្យមុនពេលរាប់បញ្ចូល។ ប្រព័ន្ធស្វ័យប្រវត្តិនឹងសម្គាល់តម្លៃដែលខុសពីចន្លោះធម្មតាខ្លាំង ឬរបាយការណ៍ស្ទួនក្នុងថ្ងៃតែមួយ។ អ្នកអាចមើលមូលហេតុក្នុងបញ្ជីតម្លៃរបស់អ្នក។"
+
+msgid "Public site"
+msgstr "គេហទំព័រសាធារណៈ"
+
+msgid "Quick answers about how the guide works."
+msgstr "ចម្លើយខ្លីៗអំពីរបៀបដំណើរការនៃប្រព័ន្ធណែនាំតម្លៃ។"
+
+msgid "Real local prices for Battambang City, reported by the community and checked by moderators."
+msgstr "តម្លៃពិតប្រាកដនៅក្រុងបាត់ដំបង រាយការណ៍ដោយសហគមន៍ និងត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង។"
+
+msgid "Real local prices, reported by the community and checked by our moderators."
+msgstr "តម្លៃពិតប្រាកដក្នុងតំបន់ រាយការណ៍ដោយសហគមន៍ និងត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រងរបស់យើង។"
+
+msgid "Reason (the contributor sees this)"
+msgstr "មូលហេតុ (អ្នកបញ្ជូននឹងឃើញសារនេះ)"
+
+msgid "Recent approved prices"
+msgstr "តម្លៃថ្មីៗដែលបានអនុម័ត"
+
+msgid "Recent prices only"
+msgstr "ប្រើតែតម្លៃថ្មីៗប៉ុណ្ណោះ"
+
+msgid "Register"
+msgstr "ចុះឈ្មោះ"
+
+msgid "Reject"
+msgstr "បដិសេធ"
+
+msgid "Rejected"
+msgstr "បានបដិសេធ"
+
+msgid "Reliable"
+msgstr "អាចទុកចិត្តបាន"
+
+msgid "Remove photo"
+msgstr "ដករូបភាពចេញ"
+
+msgid "Remove pin"
+msgstr "ដកម្ជុលចេញ"
+
+msgid "Report a price"
+msgstr "បញ្ជូនតម្លៃ"
+
+msgid "Results for “%(query)s”"
+msgstr "លទ្ធផលសម្រាប់ “%(query)s”"
+
+msgid "Review queue"
+msgstr "បញ្ជីត្រួតពិនិត្យ"
+
+msgid "Review queue (Django admin)"
+msgstr "បញ្ជីត្រួតពិនិត្យ (Django admin)"
+
+msgid "Reviewed by moderators"
+msgstr "ត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង"
+
+msgid "Role"
+msgstr "តួនាទី"
+
+msgid "Save"
+msgstr "រក្សាទុក"
+
+msgid "Save changes"
+msgstr "រក្សាទុកការផ្លាស់ប្តូរ"
+
+msgid "Saw a price in Battambang?"
+msgstr "បានឃើញតម្លៃនៅបាត់ដំបងមែនទេ?"
+
+msgid "Search"
+msgstr "ស្វែងរក"
+
+msgid "Search %(title)s"
+msgstr "ស្វែងរក%(title)s"
+
+msgid "Search a place name, e.g. Phsar Nath"
+msgstr "ស្វែងរកឈ្មោះទីតាំង ឧ. ផ្សារណាត់"
+
+msgid "Search an item and see the usual range in Battambang, plus whether a quote is cheap, normal or too high."
+msgstr "ស្វែងរកទំនិញ និងមើលចន្លោះតម្លៃធម្មតានៅបាត់ដំបង ព្រមទាំងពិនិត្យថាតម្លៃនោះថោក សមរម្យ ឬថ្លៃពេក។"
+
+msgid "Search is not available right now. Tap the map instead."
+msgstr "ការស្វែងរកមិនអាចប្រើបានពេលនេះទេ។ សូមចុចលើផែនទីជំនួសវិញ។"
+
+msgid "Search prices"
+msgstr "ស្វែងរកតម្លៃទំនិញ"
+
+msgid "Search username, phone or email"
+msgstr "ស្វែងរកឈ្មោះអ្នកប្រើ លេខទូរស័ព្ទ ឬអ៊ីមែល"
+
+msgid "See all prices →"
+msgstr "មើលតម្លៃទាំងអស់ →"
+
+msgid "Send"
+msgstr "ផ្ញើ"
+
+msgid "Send a new code"
+msgstr "ផ្ញើលេខកូដថ្មី"
+
+msgid "Send for review"
+msgstr "ផ្ញើដើម្បីត្រួតពិនិត្យ"
+
+msgid "Settings"
+msgstr "ការកំណត់"
+
+msgid "Share it and help your neighbours pay a fair price."
+msgstr "ចែករំលែកវាដើម្បីជួយអ្នកជិតខាងទិញក្នុងតម្លៃសមរម្យ។"
+
+msgid "Share what you paid"
+msgstr "ចែករំលែកតម្លៃដែលអ្នកបានបង់"
+
+msgid "Show"
+msgstr "បង្ហាញ"
+
+msgid "Show password"
+msgstr "បង្ហាញពាក្យសម្ងាត់"
+
+msgid "Show us where it is"
+msgstr "បង្ហាញទីតាំងលើផែនទី"
+
+msgid "Site statistics"
+msgstr "ស្ថិតិគេហទំព័រ"
+
+msgid "Sort by"
+msgstr "តម្រៀបតាម"
+
+msgid "Status"
+msgstr "ស្ថានភាព"
+
+msgid "Submissions"
+msgstr "របាយការណ៍តម្លៃ"
+
+msgid "Submissions per day (last 14 days)"
+msgstr "របាយការណ៍តម្លៃប្រចាំថ្ងៃ (១៤ ថ្ងៃចុងក្រោយ)"
+
+msgid "Submissions today"
+msgstr "របាយការណ៍ថ្ងៃនេះ"
+
+msgid "Submit a price"
+msgstr "បញ្ជូនតម្លៃ"
+
+msgid "Submit prices and follow their review"
+msgstr "បញ្ជូនតម្លៃ និងតាមដានការត្រួតពិនិត្យ"
+
+msgid "Submit your first price"
+msgstr "បញ្ជូនតម្លៃដំបូងរបស់អ្នក"
+
+msgid "Superuser"
+msgstr "អ្នកគ្រប់គ្រងជាន់ខ្ពស់"
+
+msgid "Switch to English"
+msgstr "ប្តូរទៅភាសាអង់គ្លេស (English)"
+
+msgid "Switch to Khmer"
+msgstr "ប្តូរទៅភាសាខ្មែរ"
+
+msgid "System"
+msgstr "ប្រព័ន្ធ"
+
+msgid "Tap the button and press Start. The bot sends you your code."
+msgstr "ចុចប៊ូតុង រួចចុច Start។ Bot នឹងផ្ញើលេខកូដជូនអ្នក។"
+
+msgid "Tap the button, press Start, then tap Share my phone number. The bot sends you your code."
+msgstr "ចុចប៊ូតុង ចុច Start រួចចុច Share my phone number។ Bot នឹងផ្ញើលេខកូដជូនអ្នក។"
+
+msgid "Tap the map to drop a pin. You can drag it to adjust."
+msgstr "ចុចលើផែនទីដើម្បីដាក់ម្ជុល។ អ្នកអាចអូសដើម្បីកែតម្រូវបាន។"
+
+msgid "Telegram verification is not set up on this server yet."
+msgstr "ការផ្ទៀងផ្ទាត់តាម Telegram មិនទាន់បានកំណត់នៅលើម៉ាស៊ីនមេនេះទេ។"
+
+msgid "Tell us what you paid or saw. A moderator checks it before it appears on the site."
+msgstr "ប្រាប់យើងពីតម្លៃដែលអ្នកបានបង់ ឬឃើញ។ អ្នកត្រួតពិនិត្យនឹងពិនិត្យមុនពេលបង្ហាញលើគេហទំព័រ។"
+
+msgid "Test mode"
+msgstr "មុខងារសាកល្បង"
+
+msgid "The code works for %(minutes)s minutes."
+msgstr "លេខកូដមានសុពលភាពរយៈពេល %(minutes)s នាទី។"
+
+msgid "The map could not load. You can still send the price without a pin."
+msgstr "មិនអាចផ្ទុកផែនទីបានទេ។ អ្នកនៅតែអាចបញ្ជូនតម្លៃដោយគ្មានម្ជុលបាន។"
+
+msgid "The map tiles could not load. You can still send the price without a pin."
+msgstr "មិនអាចផ្ទុករូបភាពផែនទីបានទេ។ អ្នកនៅតែអាចបញ្ជូនតម្លៃដោយគ្មានម្ជុលបាន។"
+
+msgid "The number you registered with, for example 012 345 678."
+msgstr "លេខទូរស័ព្ទដែលអ្នកបានចុះឈ្មោះ ឧទាហរណ៍ 012 345 678។"
+
+msgid "The photo must be 5 MB or smaller."
+msgstr "រូបភាពត្រូវមានទំហំតូចជាង ឬស្មើ 5 MB។"
+
+msgid "The usual range is %(low)s–%(high)s៛, based on %(count)s reports."
+msgstr "ចន្លោះតម្លៃធម្មតាគឺ %(low)s–%(high)s៛ ផ្អែកលើរបាយការណ៍ %(count)s។"
+
+msgid "These slide automatically at the top of the homepage. Hidden banners are not shown."
+msgstr "ផ្ទាំងទាំងនេះរំកិលដោយស្វ័យប្រវត្តិនៅផ្នែកខាងលើទំព័រដើម។ ផ្ទាំងដែលបានលាក់នឹងមិនបង្ហាញទេ។"
+
+msgid "They will be able to log in and submit prices again."
+msgstr "ពួកគេនឹងអាចចូលគណនី និងបញ្ជូនតម្លៃបានម្តងទៀត។"
+
+msgid "They will no longer be able to log in or submit prices. Their existing prices stay on the site. You can activate the account again at any time."
+msgstr "ពួកគេនឹងមិនអាចចូលគណនី ឬបញ្ជូនតម្លៃបានទៀតទេ។ តម្លៃដែលមានស្រាប់នឹងនៅដដែល។ អ្នកអាចបើកដំណើរការគណនីឡើងវិញបានគ្រប់ពេល។"
+
+msgid "This banner and its image will be removed permanently. To keep it without showing it, use Hide instead."
+msgstr "ផ្ទាំងផ្សព្វផ្សាយនេះ និងរូបភាពរបស់វានឹងត្រូវលុបជាអចិន្ត្រៃយ៍។ ដើម្បីរក្សាទុកដោយមិនបង្ហាញ សូមប្រើប៊ូតុង «លាក់» ជំនួសវិញ។"
+
+msgid "This cannot be undone."
+msgstr "សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។"
+
+msgid "This code has expired. Send a new code."
+msgstr "លេខកូដនេះផុតកំណត់ហើយ។ សូមផ្ញើលេខកូដថ្មី។"
+
+msgid "This keeps fake accounts out. Your number is never shown to other people."
+msgstr "វិធីនេះជួយការពារគណនីក្លែងក្លាយ។ លេខទូរស័ព្ទរបស់អ្នកនឹងមិនត្រូវបង្ហាញដល់អ្នកដទៃទេ។"
+
+msgid "This place already has a map pin."
+msgstr "ទីតាំងនេះមានម្ជុលផែនទីរួចហើយ។"
+
+msgid "This will also delete:"
+msgstr "សកម្មភាពនេះក៏នឹងលុបផងដែរ៖"
+
+msgid "Three steps to a fairer price."
+msgstr "បីជំហានដើម្បីដឹងតម្លៃសមរម្យ។"
+
+msgid "Tick only if you checked the number yourself."
+msgstr "សូមធីកតែនៅពេលអ្នកបានផ្ទៀងផ្ទាត់លេខដោយខ្លួនឯង។"
+
+msgid "Title"
+msgstr "ចំណងជើង"
+
+msgid "Today"
+msgstr "ថ្ងៃនេះ"
+
+msgid "Toggle navigation"
+msgstr "បើក ឬបិទម៉ឺនុយ"
+
+msgid "Toggle sidebar"
+msgstr "បើក ឬបង្រួមរបារចំហៀង"
+
+msgid "Tourists and locals in Battambang often do not know what a fair price is for a drink, a meal or a ride. The Battambang Price Guide is a student thesis project that collects real prices from the community and turns them into a simple answer: cheap, normal or overpriced."
+msgstr "ភ្ញៀវទេសចរ និងប្រជាជននៅបាត់ដំបងជាច្រើនតែងតែមិនដឹងតម្លៃសមរម្យសម្រាប់ភេសជ្ជៈ អាហារ ឬការធ្វើដំណើរ។ គម្រោង BTB Price Guide ប្រមូលតម្លៃពិតពីសហគមន៍ដើម្បីផ្តល់ចម្លើយងាយយល់៖ ថោក សមរម្យ ឬថ្លៃពេក។"
+
+msgid "Type it in to see how it compares with what others reported."
+msgstr "វាយបញ្ចូលតម្លៃដើម្បីប្រៀបធៀបជាមួយរបាយការណ៍របស់អ្នកដទៃ។"
+
+msgid "Type the same password again."
+msgstr "វាយពាក្យសម្ងាត់ដដែលម្តងទៀត។"
+
+msgid "Unit"
+msgstr "ឯកតា"
+
+msgid "Units"
+msgstr "ឯកតា"
+
+msgid "Update"
+msgstr "ធ្វើបច្ចុប្បន្នភាព"
+
+msgid "Use a different number"
+msgstr "ប្រើលេខផ្សេង"
+
+msgid "Use my location"
+msgstr "ប្រើទីតាំងរបស់ខ្ញុំ"
+
+msgid "User"
+msgstr "អ្នកប្រើប្រាស់"
+
+msgid "User typed:"
+msgstr "អ្នកប្រើបានវាយ៖"
+
+msgid "Username"
+msgstr "ឈ្មោះអ្នកប្រើ"
+
+msgid "Users"
+msgstr "អ្នកប្រើប្រាស់"
+
+msgid "Verified"
+msgstr "បានផ្ទៀងផ្ទាត់"
+
+msgid "Verified contributors"
+msgstr "អ្នករួមចំណែកដែលបានផ្ទៀងផ្ទាត់"
+
+msgid "Verified contributors add the price they saw, with a receipt or menu photo if they have one."
+msgstr "អ្នករួមចំណែកដែលបានផ្ទៀងផ្ទាត់បន្ថែមតម្លៃដែលពួកគេបានឃើញ ជាមួយរូបភាពវិក្កយបត្រ ឬបញ្ជីតម្លៃប្រសិនបើមាន។"
+
+msgid "Verify"
+msgstr "ផ្ទៀងផ្ទាត់"
+
+msgid "Verify now"
+msgstr "ផ្ទៀងផ្ទាត់ឥឡូវនេះ"
+
+msgid "Verify your phone"
+msgstr "ផ្ទៀងផ្ទាត់លេខទូរស័ព្ទ"
+
+msgid "Verify your phone number"
+msgstr "ផ្ទៀងផ្ទាត់លេខទូរស័ព្ទរបស់អ្នក"
+
+msgid "Verify your phone number through Telegram"
+msgstr "ផ្ទៀងផ្ទាត់លេខទូរស័ព្ទតាម Telegram"
+
+msgid "View photo full size"
+msgstr "មើលរូបភាពទំហំពេញ"
+
+msgid "Waiting for a moderator to check it."
+msgstr "កំពុងរង់ចាំអ្នកត្រួតពិនិត្យពិនិត្យ។"
+
+msgid "We compare a price with the range of recent approved prices for the same item. If there are not enough reports yet, we say we cannot judge it rather than guess."
+msgstr "យើងប្រៀបធៀបតម្លៃជាមួយចន្លោះតម្លៃដែលបានអនុម័តថ្មីៗសម្រាប់ទំនិញដូចគ្នា។ ប្រសិនបើរបាយការណ៍មិនទាន់គ្រប់គ្រាន់ យើងនឹងបង្ហាញថាមិនអាចវាយតម្លៃបានជាជាងស្មាន។"
+
+msgid "We send a 6-digit code to the Telegram account that uses this number."
+msgstr "យើងផ្ញើលេខកូដ ៦ ខ្ទង់ទៅកាន់គណនី Telegram ដែលប្រើលេខទូរស័ព្ទនេះ។"
+
+msgid "Welcome back"
+msgstr "សូមស្វាគមន៍ការត្រឡប់មកវិញ"
+
+msgid "Were you quoted a price?"
+msgstr "តើអ្នកត្រូវបានគេប្រាប់តម្លៃប៉ុន្មាន?"
+
+msgid "What did you buy?"
+msgstr "តើអ្នកបានទិញអ្វី?"
+
+msgid "What do \"cheap\", \"normal\" and \"overpriced\" mean?"
+msgstr "តើ «ថោក» «សមរម្យ» និង «ថ្លៃពេក» មានន័យដូចម្តេច?"
+
+msgid "What was bought"
+msgstr "ទំនិញដែលបានទិញ"
+
+msgid "Where?"
+msgstr "នៅឯណា?"
+
+msgid "Who adds the prices?"
+msgstr "តើអ្នកណាជាអ្នកបញ្ចូលតម្លៃ?"
+
+msgid "Why it was rejected:"
+msgstr "មូលហេតុដែលត្រូវបានបដិសេធ៖"
+
+msgid "Why was my price flagged or not shown?"
+msgstr "ហេតុអ្វីតម្លៃរបស់ខ្ញុំមានសញ្ញាព្រមាន ឬមិនបង្ហាញ?"
+
+msgid "Why you can trust these prices"
+msgstr "ហេតុអ្វីអ្នកអាចទុកចិត្តតម្លៃទាំងនេះ"
+
+msgid "Write a comment"
+msgstr "សរសេរមតិយោបល់"
+
+msgid "Yes, activate"
+msgstr "បាទ/ចាស បើកដំណើរការ"
+
+msgid "Yes, deactivate"
+msgstr "បាទ/ចាស បិទដំណើរការ"
+
+msgid "Yes, delete"
+msgstr "បាទ/ចាស លុប"
+
+msgid "Yesterday"
+msgstr "ម្សិលមិញ"
+
+msgid "You"
+msgstr "អ្នក"
+
+msgid "You haven't sent any prices yet."
+msgstr "អ្នកមិនទាន់បានបញ្ជូនតម្លៃណាមួយទេ។"
+
+msgid "You were quoted %(quoted)s៛."
+msgstr "អ្នកត្រូវបានគេប្រាប់តម្លៃ %(quoted)s៛។"
+
+msgid "You will log in with this number."
+msgstr "អ្នកនឹងប្រើលេខនេះសម្រាប់ចូលគណនី។"
+
+msgid "Your browser cannot share your location. Tap the map instead."
+msgstr "កម្មវិធីរុករករបស់អ្នកមិនអាចចែករំលែកទីតាំងបានទេ។ សូមចុចលើផែនទីជំនួសវិញ។"
+
+msgid "Your phone number"
+msgstr "លេខទូរស័ព្ទរបស់អ្នក"
+
+msgid "Your prices help neighbours pay a fair price"
+msgstr "តម្លៃរបស់អ្នកជួយអ្នកជិតខាងទិញក្នុងតម្លៃសមរម្យ"
+
+msgid "Your quote"
+msgstr "តម្លៃរបស់អ្នក"
+
+msgid "active"
+msgstr "សកម្ម"
+
+msgid "ago"
+msgstr "មុន"
+
+msgid "all time"
+msgstr "សរុបទាំងអស់"
+
+msgid "area"
+msgstr "តំបន់"
+
+msgid "by"
+msgstr "ដោយ"
+
+msgid "category"
+msgstr "ប្រភេទ"
+
+msgid "deactivated"
+msgstr "បានបិទដំណើរការ"
+
+msgid "flagged"
+msgstr "មានសញ្ញាព្រមាន"
+
+msgid "from %(count)s people"
+msgstr "ពីអ្នកប្រើប្រាស់ %(count)s នាក់"
+
+msgid "hidden"
+msgstr "បានលាក់"
+
+msgid "item"
+msgstr "ទំនិញ"
+
+msgid "location"
+msgstr "ទីតាំង"
+
+msgid "moderator"
+msgstr "អ្នកត្រួតពិនិត្យ"
+
+msgid "never"
+msgstr "មិនធ្លាប់"
+
+msgid "new item"
+msgstr "ទំនិញថ្មី"
+
+msgid "new place"
+msgstr "ទីតាំងថ្មី"
+
+msgid "new place, approved together with this price"
+msgstr "ទីតាំងថ្មី នឹងត្រូវអនុម័តជាមួយតម្លៃនេះ"
+
+msgid "no"
+msgstr "ទេ"
+
+msgid "not verified"
+msgstr "មិនទាន់ផ្ទៀងផ្ទាត់"
+
+msgid "optional"
+msgstr "មិនបាច់ក៏បាន"
+
+msgid "per"
+msgstr "ក្នុងមួយ"
+
+msgid "shown"
+msgstr "កំពុងបង្ហាញ"
+
+msgid "submitted"
+msgstr "បានបញ្ជូននៅ"
+
+msgid "unit"
+msgstr "ឯកតា"
+
+msgid "verified"
+msgstr "បានផ្ទៀងផ្ទាត់"
+
+msgid "yes"
+msgstr "បាទ/ចាស"
+
+msgid "៛ Riel"
+msgstr "៛ រៀល"
+
+msgid "%(counter)s item"
+msgid_plural "%(counter)s items"
+msgstr[0] "%(counter)s មុខ"
+
+msgid "%(counter)s local report"
+msgid_plural "%(counter)s local reports"
+msgstr[0] "%(counter)s របាយការណ៍ក្នុងតំបន់"
+
+msgid "Based on %(counter)s approved report from the last %(days)s days."
+msgid_plural "Based on %(counter)s approved reports from the last %(days)s days."
+msgstr[0] "ផ្អែកលើ %(counter)s របាយការណ៍ដែលបានអនុម័តក្នុងរយៈពេល %(days)s ថ្ងៃចុងក្រោយ។"
+
+msgid "Based on %(counter)s report"
+msgid_plural "Based on %(counter)s reports"
+msgstr[0] "ផ្អែកលើ %(counter)s របាយការណ៍"

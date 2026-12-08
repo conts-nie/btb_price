@@ -1,0 +1,53 @@
+{% extends "web/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Create your account" %} · Battambang Price Guide{% endblock %}
+
+{% block extra_head %}
+<link href="{% static 'web/css/auth_extra.css' %}" rel="stylesheet">
+<style>.site-footer { display: none; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="au-page">
+  <div class="au-wrap">
+
+    <aside class="au-side">
+      <h1>{% trans "Create your account" %}</h1>
+      <p>{% trans "Help others by reporting what you paid." %}</p>
+      <ul class="au-points">
+        <li><i data-lucide="send" aria-hidden="true"></i><span>{% trans "Verify your phone number through Telegram" %}</span></li>
+        <li><i data-lucide="badge-check" aria-hidden="true"></i><span>{% trans "A moderator checks every price before it appears" %}</span></li>
+        <li><i data-lucide="users" aria-hidden="true"></i><span>{% trans "Your prices help neighbours pay a fair price" %}</span></li>
+      </ul>
+    </aside>
+
+    <div class="au-form">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2" role="alert">
+            {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+          </div>
+        {% endif %}
+
+        {% trans "Letters and numbers. For example Muri Fredd." as reg_user_hint %}
+        {% trans "You will log in with this number." as reg_phone_hint %}
+        {% trans "At least 8 characters. Not too common, not only numbers." as reg_pw1_hint %}
+        {% trans "Type the same password again." as reg_pw2_hint %}
+        <div class="au-grid">
+          <div>{% include "web/_auth_field.html" with field=form.username hint=reg_user_hint %}</div>
+          <div>{% include "web/_auth_field.html" with field=form.phone hint=reg_phone_hint %}</div>
+          <div class="au-full">{% include "web/_auth_field.html" with field=form.email %}</div>
+          <div>{% include "web/_auth_field.html" with field=form.password1 hint=reg_pw1_hint %}</div>
+          <div>{% include "web/_auth_field.html" with field=form.password2 hint=reg_pw2_hint %}</div>
+        </div>
+
+        <button type="submit" class="btn btn-brand btn-lg w-100 mt-3">{% trans "Create account" %}</button>
+        <div class="au-foot">{% trans "Already have an account?" %} <a href="{% url 'login' %}">{% trans "Log in" %}</a></div>
+      </form>
+    </div>
+
+  </div>
+</div>
+{% endblock %}

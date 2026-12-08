@@ -1,0 +1,39 @@
+{% extends "web/manage/base_manage.html" %}
+{% load i18n %}
+
+{% block title %}{{ title }} · Battambang Price Guide{% endblock %}
+
+{% block manage_content %}
+<a class="small" href="{% url 'manage_users' %}">&larr; {% trans "Back to users" %}</a>
+<h1 class="h3 fw-bold mt-1 mb-3">{{ title }}</h1>
+
+<form method="post" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <h2 class="h6 fw-bold mb-3">{% trans "Account" %}</h2>
+      {% include "web/manage/_field.html" with field=form.username %}
+      {% include "web/manage/_field.html" with field=form.password1 %}
+      {% include "web/manage/_field.html" with field=form.password2 %}
+      {% include "web/manage/_field.html" with field=form.email %}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <h2 class="h6 fw-bold mb-3">{% trans "Phone, role and status" %}</h2>
+      {% include "web/manage/_field.html" with field=form.phone %}
+      {% include "web/manage/_field.html" with field=form.phone_verified %}
+      {% include "web/manage/_field.html" with field=form.role %}
+      {% include "web/manage/_field.html" with field=form.is_active %}
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-brand px-4">{% trans "Create user" %}</button>
+  <a class="btn btn-link" href="{% url 'manage_users' %}">{% trans "Cancel" %}</a>
+</form>
+{% endblock %}

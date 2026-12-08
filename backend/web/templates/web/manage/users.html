@@ -1,0 +1,149 @@
+{% extends "web/manage/base_manage.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Users" %} · Battambang Price Guide{% endblock %}
+
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 fw-bold mb-0">{% trans "Users" %}</h1>
+  <button type="button" class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#addUserModal">
+    <i data-lucide="user-plus" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Add user" %}
+  </button>
+</div>
+
+<form class="mb-3" method="get">
+  {% if current != 'all' %}<input type="hidden" name="filter" value="{{ current }}">{% endif %}
+  <div class="input-group">
+    <input type="search" class="form-control" name="q" value="{{ search }}" placeholder="{% trans 'Search username, phone or email' %}">
+    <button class="btn btn-brand" type="submit">{% trans "Search" %}</button>
+  </div>
+</form>
+
+<ul class="nav nav-pills mb-3 gap-1">
+  <li class="nav-item"><a class="nav-link {% if current == 'all' %}active{% endif %}" href="{% url 'manage_users' %}">{% trans "All" %} ({{ counts.all }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if current == 'verified' %}active{% endif %}" href="{% url 'manage_users' %}?filter=verified">{% trans "Verified" %} ({{ counts.verified }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if current == 'unverified' %}active{% endif %}" href="{% url 'manage_users' %}?filter=unverified">{% trans "Not verified" %} ({{ counts.unverified }})</a></li>
+  <li class="nav-item"><a class="nav-link {% if current == 'moderators' %}active{% endif %}" href="{% url 'manage_users' %}?filter=moderators">{% trans "Moderators" %} ({{ counts.moderators }})</a></li>
+</ul>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{% trans "User" %}</th>
+          <th>{% trans "Phone" %}</th>
+          <th>{% trans "Joined" %}</th>
+          <th>{% trans "Last login" %}</th>
+          <th class="text-end">{% trans "Prices" %}</th>
+          <th class="text-end">{% trans "Approved" %}</th>
+          <th>{% trans "Status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in page %}
+          <tr>
+            <td>
+              <a class="fw-semibold" href="{% url 'manage_user_detail' u.pk %}">{{ u.username }}</a>
+              {% if u.is_superuser or u.role == "admin" %}<span class="badge text-bg-dark">{% trans "moderator" %}</span>{% endif %}
+            </td>
+            <td>
+              {{ u.phone|default:"-" }}
+              {% if u.phone_verified %}<span class="badge text-bg-success">{% trans "verified" %}</span>{% endif %}
+            </td>
+            <td>{{ u.date_joined|date:"j M Y" }}</td>
+            <td>{% if u.last_login %}{{ u.last_login|date:"j M Y" }}{% else %}{% trans "never" %}{% endif %}</td>
+            <td class="text-end">{{ u.submission_total }}</td>
+            <td class="text-end">{{ u.approved_total }}</td>
+            <td>{% if u.is_active %}<span class="badge text-bg-light">{% trans "active" %}</span>{% else %}<span class="badge text-bg-danger">{% trans "deactivated" %}</span>{% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="7" class="text-muted p-4">{% trans "No users found." %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if page.has_other_pages %}
+  <nav class="mt-3 d-flex gap-2 align-items-center">
+    {% if page.has_previous %}
+      <a class="btn btn-outline-dark btn-sm" href="?{% if base_query %}{{ base_query }}&{% endif %}page={{ page.previous_page_number }}">{% trans "Previous" %}</a>
+    {% endif %}
+    <span class="small text-muted">{% blocktrans with num=page.number total=page.paginator.num_pages %}Page {{ num }} of {{ total }}{% endblocktrans %}</span>
+    {% if page.has_next %}
+      <a class="btn btn-outline-dark btn-sm" href="?{% if base_query %}{{ base_query }}&{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<div class="modal fade modal-user" id="addUserModal" tabindex="-1" aria-labelledby="addUserModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
+    <div class="modal-content border-0 shadow">
+      <form method="post" action="{% url 'manage_user_add' %}" novalidate class="d-flex flex-column overflow-hidden">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-3">
+            <div class="modal-icon"><i data-lucide="user-plus" class="icon-card" aria-hidden="true"></i></div>
+            <div>
+              <h2 class="modal-title h5 fw-bold mb-0" id="addUserModalLabel">{% trans "Add user" %}</h2>
+              <div class="small text-muted">{% trans "Create an account for a contributor or moderator." %}</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+        </div>
+
+        <div class="modal-body">
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>
+          {% endif %}
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <div class="modal-panel">
+                <h3>{% trans "Account" %}</h3>
+                {% trans "Letters, numbers and . _ - only. No spaces." as username_hint %}
+                {% trans "At least 8 characters. Not too common, not only numbers." as pw1_hint %}
+                {% trans "Type the same password again." as pw2_hint %}
+                {% include "web/manage/_modal_field.html" with field=form.username hint=username_hint %}
+                {% include "web/manage/_modal_field.html" with field=form.password1 hint=pw1_hint %}
+                {% include "web/manage/_modal_field.html" with field=form.password2 hint=pw2_hint %}
+                {% include "web/manage/_modal_field.html" with field=form.email %}
+              </div>
+            </div>
+            <div class="col-12 col-md-6">
+              <div class="modal-panel">
+                <h3>{% trans "Phone, role and status" %}</h3>
+                {% trans "Leave empty if the user will add it later." as phone_hint %}
+                {% trans "Tick only if you checked the number yourself." as verify_hint %}
+                {% include "web/manage/_modal_field.html" with field=form.phone hint=phone_hint %}
+                <div class="modal-check">
+                  {% include "web/manage/_modal_field.html" with field=form.phone_verified hint=verify_hint %}
+                </div>
+                {% include "web/manage/_modal_field.html" with field=form.role %}
+                <div class="modal-check">
+                  {% include "web/manage/_modal_field.html" with field=form.is_active %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-link text-dark" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+          <button type="submit" class="btn btn-brand px-4">
+            <i data-lucide="check" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Create user" %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if show_add_modal %}
+<script>
+  new bootstrap.Modal(document.getElementById("addUserModal")).show();
+</script>
+{% endif %}
+{% endblock %}

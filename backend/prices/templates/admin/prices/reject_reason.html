@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {% translate 'Reject prices' %}
+</div>
+{% endblock %}
+
+{% block content %}
+<h1>{% translate 'Reject prices' %}</h1>
+<p>{% translate 'You are about to reject the following price submissions:' %}</p>
+
+<ul>{{ queryset|unordered_list }}</ul>
+
+<form method="post">
+{% csrf_token %}
+<p>
+<label for="id_reason">{% translate 'Reason for rejection (shown to contributor):' %}</label><br>
+<textarea name="reason" id="id_reason" rows="4" cols="80" required>{{ reason }}</textarea>
+</p>
+<input type="hidden" name="action" value="reject_selected">
+<input type="hidden" name="apply" value="1">
+{% for obj in queryset %}
+<input type="hidden" name="{{ action_checkbox_name }}" value="{{ obj.pk }}">
+{% endfor %}
+<input type="submit" value="{% translate 'Reject' %}">
+<a href="{% url opts|admin_urlname:'changelist' %}" class="button">{% translate 'Cancel' %}</a>
+</form>
+{% endblock %}

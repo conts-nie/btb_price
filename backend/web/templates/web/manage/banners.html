@@ -1,0 +1,188 @@
+{% extends "web/manage/base_manage.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Banners" %} · Battambang Price Guide{% endblock %}
+
+{% block manage_content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 fw-bold mb-0">{% trans "Homepage banners" %}</h1>
+    <div class="small text-muted">{% trans "These slide automatically at the top of the homepage. Hidden banners are not shown." %}</div>
+  </div>
+  <button type="button" class="btn btn-brand btn-sm" data-bs-toggle="modal" data-bs-target="#addBannerModal">
+    <i data-lucide="plus" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Add banner" %}
+  </button>
+</div>
+
+<div class="card border-0 shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{% trans "Image" %}</th>
+          <th>{% trans "Title" %}</th>
+          <th>{% trans "Link" %}</th>
+          <th>{% trans "Status" %}</th>
+          <th class="text-end">{% trans "Actions" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for banner in banners %}
+          <tr>
+            <td><img class="banner-thumb" src="{{ banner.image.url }}" alt="{{ banner.title }}"></td>
+            <td>
+              <div class="fw-semibold">{{ banner.title }}</div>
+              {% if banner.subtitle %}<div class="small text-muted">{{ banner.subtitle }}</div>{% endif %}
+            </td>
+            <td class="small">{{ banner.link_url|default:"-" }}</td>
+            <td>
+              {% if banner.is_active %}<span class="badge text-bg-success">{% trans "shown" %}</span>{% else %}<span class="badge text-bg-secondary">{% trans "hidden" %}</span>{% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+                <form method="post" action="{% url 'manage_banner_move' banner.pk 'up' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-dark btn-sm" aria-label="{% trans 'Move up' %}" {% if forloop.first %}disabled{% endif %}>
+                    <i data-lucide="arrow-up" class="icon-btn" aria-hidden="true"></i>
+                  </button>
+                </form>
+                <form method="post" action="{% url 'manage_banner_move' banner.pk 'down' %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-dark btn-sm" aria-label="{% trans 'Move down' %}" {% if forloop.last %}disabled{% endif %}>
+                    <i data-lucide="arrow-down" class="icon-btn" aria-hidden="true"></i>
+                  </button>
+                </form>
+                <a class="btn btn-outline-dark btn-sm" href="{% url 'manage_banners' %}?edit={{ banner.pk }}">{% trans "Edit" %}</a>
+                <form method="post" action="{% url 'manage_banner_toggle' banner.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="btn btn-outline-dark btn-sm">{% if banner.is_active %}{% trans "Hide" %}{% else %}{% trans "Show" %}{% endif %}</button>
+                </form>
+                <button type="button" class="btn btn-outline-danger btn-sm"
+                        data-bs-toggle="modal" data-bs-target="#deleteBannerModal"
+                        data-delete-url="{% url 'manage_banner_delete' banner.pk %}"
+                        data-title="{{ banner.title }}">{% trans "Delete" %}</button>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-muted p-4">{% trans 'No banners yet. Click "Add banner" to create the first one.' %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<div class="modal fade modal-user" id="addBannerModal" tabindex="-1" aria-labelledby="addBannerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <form method="post" action="{% url 'manage_banner_add' %}" enctype="multipart/form-data" novalidate class="d-flex flex-column overflow-hidden">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-3">
+            <div class="modal-icon"><i data-lucide="images" class="icon-card" aria-hidden="true"></i></div>
+            <div>
+              <h2 class="modal-title h5 fw-bold mb-0" id="addBannerModalLabel">{% trans "Add banner" %}</h2>
+              <div class="small text-muted">{% trans "It is added at the end of the slider." %}</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+          <div class="modal-panel">
+            {% include "web/manage/_banner_fields.html" with form=form %}
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-link text-dark" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+          <button type="submit" class="btn btn-brand px-4"><i data-lucide="check" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Add banner" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if edit_form %}
+<div class="modal fade modal-user" id="editBannerModal" tabindex="-1" aria-labelledby="editBannerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content border-0 shadow">
+      <form method="post" action="{% url 'manage_banner_edit' edit_banner.pk %}" enctype="multipart/form-data" novalidate class="d-flex flex-column overflow-hidden">
+        {% csrf_token %}
+        <div class="modal-header">
+          <div class="d-flex align-items-center gap-3">
+            <div class="modal-icon"><i data-lucide="pencil" class="icon-card" aria-hidden="true"></i></div>
+            <div>
+              <h2 class="modal-title h5 fw-bold mb-0" id="editBannerModalLabel">{% trans "Edit banner" %}</h2>
+              <div class="small text-muted">{{ edit_banner.title }}</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+        </div>
+        <div class="modal-body">
+          {% if edit_form.non_field_errors %}<div class="alert alert-danger py-2">{{ edit_form.non_field_errors }}</div>{% endif %}
+          {% if edit_banner.image %}
+            <img class="banner-preview mb-3" src="{{ edit_banner.image.url }}" alt="{% trans 'Current image' %}">
+          {% endif %}
+          <div class="modal-panel">
+            {% include "web/manage/_banner_fields.html" with form=edit_form %}
+          </div>
+          <div class="form-text mt-2">{% trans "Leave the image field empty to keep the current image." %}</div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-link text-dark" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+          <button type="submit" class="btn btn-brand px-4"><i data-lucide="save" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Save changes" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="modal fade modal-user" id="deleteBannerModal" tabindex="-1" aria-labelledby="deleteBannerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <form method="post" id="deleteBannerForm" action="">
+        {% csrf_token %}
+        <div class="modal-body text-center p-4">
+          <div class="confirm-icon confirm-icon-danger mx-auto mb-3"><i data-lucide="trash-2" class="icon-card" aria-hidden="true"></i></div>
+          <h2 class="h5 fw-bold" id="deleteBannerModalLabel">{% trans "Delete this banner?" %}</h2>
+          <p class="text-muted mb-0"><strong id="deleteBannerName"></strong> — {% trans "This banner and its image will be removed permanently. To keep it without showing it, use Hide instead." %}</p>
+        </div>
+        <div class="modal-footer justify-content-center">
+          <button type="button" class="btn btn-link text-dark" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+          <button type="submit" class="btn btn-danger px-4">{% trans "Yes, delete" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  document.querySelectorAll("[data-delete-url]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      document.getElementById("deleteBannerForm").action = button.dataset.deleteUrl;
+      document.getElementById("deleteBannerName").textContent = button.dataset.title;
+    });
+  });
+</script>
+
+{% if show_add_modal %}
+<script>
+  new bootstrap.Modal(document.getElementById("addBannerModal")).show();
+</script>
+{% endif %}
+
+{% if edit_form %}
+<script>
+  (function () {
+    var modalElement = document.getElementById("editBannerModal");
+    new bootstrap.Modal(modalElement).show();
+    modalElement.addEventListener("hidden.bs.modal", function () {
+      history.replaceState(null, "", "{% url 'manage_banners' %}");
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

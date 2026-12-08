@@ -1,0 +1,106 @@
+{% extends "web/manage/base_manage.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Review queue" %} · Battambang Price Guide{% endblock %}
+
+{% block manage_content %}
+<h1 class="h3 fw-bold mb-3">{% trans "Review queue" %}</h1>
+
+<ul class="nav nav-pills mb-4 gap-1">
+  <li class="nav-item">
+    <a class="nav-link {% if current == 'all' %}active{% endif %}" href="{% url 'manage_review' %}">{% trans "All pending" %} ({{ counts.all }})</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if current == 'flagged' %}active{% endif %}" href="{% url 'manage_review' %}?filter=flagged">{% trans "Flagged" %} ({{ counts.flagged }})</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if current == 'item' %}active{% endif %}" href="{% url 'manage_review' %}?filter=item">{% trans "Need item" %} ({{ counts.item }})</a>
+  </li>
+  <li class="nav-item">
+    <a class="nav-link {% if current == 'place' %}active{% endif %}" href="{% url 'manage_review' %}?filter=place">{% trans "New place" %} ({{ counts.place }})</a>
+  </li>
+</ul>
+
+{% for sub in submissions %}
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+      <div class="row g-3">
+
+        <div class="col-12 col-md-3">
+          {% with photo=sub.photos.all|first %}
+            {% if photo %}
+              <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+                <img class="review-photo" src="{{ photo.image.url }}" alt="{{ sub.display_name }}">
+              </a>
+            {% else %}
+              <div class="review-photo review-photo-empty">{% trans "No photo" %}</div>
+            {% endif %}
+          {% endwith %}
+        </div>
+
+        <div class="col-12 col-md-5">
+          <div class="h5 fw-bold mb-1">
+            {{ sub.display_name }}
+            {% if not sub.item_id %}<span class="badge text-bg-info align-middle">{% trans "new item" %}</span>{% endif %}
+          </div>
+          <div class="h4 fw-bold mb-2">{{ sub.price_text }}</div>
+          <div class="small">
+            {{ sub.location.name }}{% if sub.location.area %} · {{ sub.location.area.name }}{% endif %}
+            {% if not sub.location.is_approved %}<span class="badge text-bg-info">{% trans "new place" %}</span>{% endif %}
+          </div>
+          <div class="small text-muted">
+            {{ sub.price_date|date:"j M Y" }} · {% trans "by" %} {{ sub.user.username }} · {{ sub.get_source_display }}
+          </div>
+          <div class="small mt-2">{{ sub.context_text }}</div>
+          {% if sub.is_outlier or sub.is_duplicate %}
+            <div class="alert alert-warning py-2 px-3 small mt-2 mb-0">
+              <strong>{% trans "Flagged." %}</strong> {{ sub.flag_note }}
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="col-12 col-md-4">
+          {% if sub.item_id %}
+            <form method="post" action="{% url 'manage_review_decide' sub.pk %}" class="mb-2">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="approve">
+              <input type="hidden" name="filter" value="{{ current }}">
+              {% if sub.is_outlier or sub.is_duplicate %}
+                <div class="form-check mb-2">
+                  <input class="form-check-input" type="checkbox" name="confirm_flagged" id="confirm-{{ sub.pk }}">
+                  <label class="form-check-label small" for="confirm-{{ sub.pk }}">{% trans "I checked this price and it is correct" %}</label>
+                </div>
+              {% endif %}
+              <button type="submit" class="btn btn-brand w-100">
+                <i data-lucide="check" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Approve" %}
+              </button>
+            </form>
+          {% else %}
+            <a class="btn btn-brand w-100 mb-2" href="{% url 'manage_review_edit' sub.pk %}">
+              {% trans "Choose or create item" %}
+            </a>
+          {% endif %}
+
+          <details class="mb-2">
+            <summary class="btn btn-outline-danger w-100">{% trans "Reject" %}</summary>
+            <form method="post" action="{% url 'manage_review_decide' sub.pk %}" class="mt-2">
+              {% csrf_token %}
+              <input type="hidden" name="decision" value="reject">
+              <input type="hidden" name="filter" value="{{ current }}"><textarea class="form-control mb-2" name="reason" rows="2" required
+                        placeholder="{% trans 'Reason (the contributor sees this)' %}"></textarea>
+              <button type="submit" class="btn btn-danger w-100">{% trans "Confirm reject" %}</button>
+            </form>
+          </details>
+
+          <a class="small" href="{% url 'manage_review_edit' sub.pk %}">{% trans "Edit price or details" %}</a>
+        </div>
+
+      </div>
+    </div>
+  </div>
+{% empty %}
+  <div class="card border-0 shadow-sm">
+    <div class="card-body text-muted">{% trans "Nothing to review here." %}</div>
+  </div>
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,37 @@
+{% extends "web/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "My account" %} · Battambang Price Guide{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="panel">
+      <h1 class="h3 fw-bold mb-3">{% trans "My account" %}</h1>
+      <dl class="row mb-4">
+        <dt class="col-sm-4">{% trans "Username" %}</dt>
+        <dd class="col-sm-8">{{ user.username }}</dd>
+        <dt class="col-sm-4">{% trans "Phone" %}</dt>
+        <dd class="col-sm-8">
+          {% if user.phone %}{{ user.phone }}{% else %}{% trans "Not added" %}{% endif %}
+          {% if user.phone_verified %}
+            <span class="status-badge status-approved ms-2">{% trans "Verified" %}</span>
+          {% elif user.is_moderator %}
+            <span class="badge badge-soft ms-2">{% trans "Not needed for moderators" %}</span>
+          {% else %}
+            <span class="status-badge status-pending ms-2">{% trans "Not verified" %}</span>
+            <a class="ms-2" href="{% url 'verify_phone' %}">{% trans "Verify now" %}</a>
+          {% endif %}
+        </dd>
+      </dl>
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% include "web/_field.html" with field=form.email %}
+        <div class="form-text mb-3">{% trans "Optional. You can leave it empty and add it later." %}</div>
+        <button class="btn btn-brand" type="submit">{% trans "Save" %}</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

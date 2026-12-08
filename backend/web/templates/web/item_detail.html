@@ -1,0 +1,306 @@
+{% extends "web/base.html" %}
+{% load humanize static l10n i18n %}
+
+{% block title %}{{ item.name_en }} · Battambang Price Guide{% endblock %}
+
+{% block extra_head %}
+<link href="{% static 'web/css/item_extra.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<nav class="small mb-3" aria-label="Breadcrumb">
+  <a href="{% url 'browse' %}">{% trans "Browse" %}</a> ·
+  <a href="{% url 'browse' %}?category={{ item.category_id }}">{{ item.category.name_en }}</a>
+</nav>
+
+<header class="ic-header">
+  <div>
+    <div class="ic-chips">
+      <a class="ic-chip" href="{% url 'browse' %}?category={{ item.category_id }}">{{ item.category.name_en }}</a>
+      <span class="ic-chip ic-chip-soft">{% trans "per" %} {{ item.unit.name_en }}</span>
+    </div>
+    <h1 class="ic-title">{{ item.name_en }}</h1>
+    {% if item.name_km %}<div class="ic-title-km" lang="km">{{ item.name_km }}</div>{% endif %}
+  </div>
+  <a class="btn btn-brand btn-lg" href="{% url 'submit_price' %}?item={{ item.id }}">
+    <i data-lucide="plus" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Report a price" %}
+  </a>
+</header>
+
+<form method="get" class="ic-toolbar">
+  <label class="ic-toolbar-label" for="d-area"><i data-lucide="map-pin" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Area" %}</label>
+  <select id="d-area" name="area" class="form-select">
+    <option value="">{% trans "All of Battambang" %}</option>
+    {% for area in areas %}
+      <option value="{{ area.id }}" {% if selected_area == area.id %}selected{% endif %}>{{ area.name }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-ghost" type="submit">{% trans "Update" %}</button>
+</form>
+
+{% if summary.count %}
+  <section class="ic-summary" aria-label="{% trans 'Price summary' %}">
+    <div class="row g-3">
+      <div class="col-4">
+        <div class="ic-stat ic-stat-low">
+          <div class="ic-stat-label">{% trans "Lowest" %}</div>
+          <div class="ic-stat-value">{{ summary.min|intcomma }}៛</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="ic-stat">
+          <div class="ic-stat-label">{% trans "Average" %}</div>
+          <div class="ic-stat-value">{{ summary.average|intcomma }}៛</div>
+        </div>
+      </div>
+      <div class="col-4">
+        <div class="ic-stat ic-stat-high">
+          <div class="ic-stat-label">{% trans "Highest" %}</div>
+          <div class="ic-stat-value">{{ summary.max|intcomma }}៛</div>
+        </div>
+      </div>
+    </div>
+
+    {% if range_marks %}
+      <div class="ic-range">
+        <div class="ic-range-track">
+          <span class="ic-mark ic-mark-average" data-left="{{ range_marks.average|unlocalize }}" title="{% trans 'Average' %}"></span>
+          <span class="ic-mark ic-mark-median" data-left="{{ range_marks.median|unlocalize }}" title="{% trans 'Median' %}"></span>
+          {% if range_marks.quote is not None %}
+            <span class="ic-mark ic-mark-quote" data-left="{{ range_marks.quote|unlocalize }}" title="{% trans 'Your quote' %}"><span>{% trans "You" %}</span></span>
+          {% endif %}
+        </div>
+        <div class="ic-range-ends"><span>{{ summary.min|intcomma }}៛</span><span>{{ summary.max|intcomma }}៛</span></div>
+        <div class="ic-legend">
+          <span><i class="ic-dot ic-dot-median"></i>{% trans "Median" %} {{ summary.median|intcomma }}៛</span>
+          <span><i class="ic-dot ic-dot-average"></i>{% trans "Average" %} {{ summary.average|intcomma }}៛</span>
+        </div>
+      </div>
+    {% endif %}
+
+    <div class="ic-basis">
+      {% blocktrans count counter=summary.count with days=window_days %}Based on {{ counter }} approved report from the last {{ days }} days.{% plural %}Based on {{ counter }} approved reports from the last {{ days }} days.{% endblocktrans %}
+      {% if summary.reliable %}
+        <span class="ic-badge ic-badge-ok"><i data-lucide="badge-check" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Reliable" %}</span>
+      {% else %}
+        <span class="ic-badge ic-badge-warn"><i data-lucide="alert-circle" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Few reports so far, treat this range with care" %}</span>
+      {% endif %}
+    </div>
+  </section>
+{% else %}
+  <div class="ic-empty">
+    <i data-lucide="inbox" class="icon-card" aria-hidden="true"></i>
+    <div>{% trans "No approved prices yet for this item. Prices appear here once a moderator approves them." %}</div>
+  </div>
+{% endif %}
+
+<section class="ic-quote">
+  <h2 class="ic-section-title">{% trans "Were you quoted a price?" %}</h2>
+  <p class="text-muted small mb-3">{% trans "Type it in to see how it compares with what others reported." %}</p>
+  <form method="get" class="row g-2 align-items-end">
+    {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area }}">{% endif %}
+    <div class="col-7 col-sm-6">
+      <label class="form-label small fw-semibold" for="q-price">{% trans "Price you were quoted" %}</label>
+      <input id="q-price" type="text" inputmode="decimal" name="price" value="{{ raw_price }}"
+             class="form-control form-control-lg" placeholder="e.g. 6000" autocomplete="off">
+    </div>
+    <div class="col-5 col-sm-3">
+      <label class="form-label small fw-semibold" for="q-currency">{% trans "Currency" %}</label>
+      <select id="q-currency" name="currency" class="form-select form-select-lg">
+        <option value="KHR" {% if currency == "KHR" %}selected{% endif %}>{% trans "៛ Riel" %}</option>
+        <option value="USD" {% if currency == "USD" %}selected{% endif %}>{% trans "$ Dollar" %}</option>
+      </select>
+    </div>
+    <div class="col-12 col-sm-3">
+      <button class="btn btn-brand btn-lg w-100" type="submit">{% trans "Check price" %}</button>
+    </div>
+  </form>
+
+  {% if check %}
+    {% if check.error %}
+      <div class="alert alert-warning mt-3 mb-0" role="alert">{{ check.error }}</div>
+    {% else %}
+      <div class="ic-fair ic-fair-{{ check.label }} mt-3" role="status">
+        <div class="ic-fair-head">
+          <i data-lucide="{% if check.label == 'cheap' %}arrow-down-circle{% elif check.label == 'overpriced' %}arrow-up-circle{% elif check.label == 'normal' %}check-circle-2{% else %}help-circle{% endif %}" class="icon-card" aria-hidden="true"></i>
+          <span>{{ check.text }}</span>
+        </div>
+        <div>
+          {% blocktrans with quoted=check.quoted|intcomma %}You were quoted {{ quoted }}៛.{% endblocktrans %}
+          {% if check.normal_range %}
+            {% blocktrans with low=check.normal_range.low|intcomma high=check.normal_range.high|intcomma count=check.count %}The usual range is {{ low }}–{{ high }}៛, based on {{ count }} reports.{% endblocktrans %}
+          {% else %}
+            {{ check.reason }}
+          {% endif %}
+        </div>
+        <div class="small mt-2">
+          {% trans "A higher price is not proof of overcharging, since quality and place matter. Use it as a reason to ask or compare." %}
+        </div>
+      </div>
+    {% endif %}
+  {% endif %}
+</section>
+
+{% if recent %}
+<section class="mt-5">
+  <h2 class="ic-section-title mb-3">{% trans "Recent approved prices" %}</h2>
+  <div class="row g-3">
+    {% for price in recent %}
+      {% with photo=price.photos.all|first %}
+      <div class="col-12 col-sm-6 col-lg-3" id="price-{{ price.pk }}">
+        <article class="ic-card">
+          <div class="ic-photo">
+            {% if photo %}
+              <button type="button" class="ic-photo-btn" data-bs-toggle="modal" data-bs-target="#photoModal"
+                      data-photo="{{ photo.image.url }}"
+                      data-caption="{{ price.location.name }} · {{ price.price_riel|intcomma }}៛"
+                      aria-label="{% trans 'View photo full size' %}">
+                <img src="{{ photo.image.url }}" alt="{{ price.location.name }}" loading="lazy">
+                <span class="ic-zoom" aria-hidden="true"><i data-lucide="maximize-2" class="icon-btn"></i></span>
+              </button>
+            {% else %}
+              <div class="ic-photo-empty" aria-hidden="true"><i data-lucide="image" class="icon-card"></i></div>
+            {% endif %}
+            <div class="ic-price">{{ price.price_riel|intcomma }}៛</div>
+          </div>
+
+          <div class="ic-body">
+            <h3 class="ic-place">{{ price.location.name }}</h3>
+            <div class="ic-meta">{{ price.price_date|date:"j M Y" }} · {{ price.user.username }}</div>
+            {% if price.location.directions_url %}
+              <a class="ic-directions" href="{{ price.location.directions_url }}" target="_blank" rel="noopener">
+                <i data-lucide="map-pin" class="icon-btn" aria-hidden="true"></i> {% trans "Directions" %}
+              </a>
+            {% endif %}
+
+            <div class="ic-actions">
+              {% if user.is_authenticated %}
+                <form method="post" action="{% url 'like_price' item.id price.pk %}" data-like-form>
+                  {% csrf_token %}
+                  {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area }}">{% endif %}
+                  <button class="ic-btn{% if price.liked_by_me %} is-on{% endif %}" type="submit"
+                          aria-pressed="{% if price.liked_by_me %}true{% else %}false{% endif %}">
+                    <i data-lucide="heart" class="icon-btn" aria-hidden="true"></i>
+                    <span>{% trans "Like" %}</span> <span class="ic-like-count">{% if price.like_count %}{{ price.like_count }}{% endif %}</span>
+                  </button>
+                </form>
+                <button class="ic-btn" type="button" data-bs-toggle="modal"
+                        data-bs-target="#commentModal-{{ price.pk }}">
+                  <i data-lucide="message-circle" class="icon-btn" aria-hidden="true"></i>
+                  {% trans "Comment" %}{% if price.comment_count %} {{ price.comment_count }}{% endif %}
+                </button>
+              {% else %}
+                <a class="ic-btn" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
+                  <i data-lucide="heart" class="icon-btn" aria-hidden="true"></i> {% trans "Like" %}{% if price.like_count %} {{ price.like_count }}{% endif %}
+                </a>
+                <a class="ic-btn" href="{% url 'login' %}?next={{ request.get_full_path|urlencode }}">
+                  <i data-lucide="message-circle" class="icon-btn" aria-hidden="true"></i> {% trans "Comment" %}{% if price.comment_count %} {{ price.comment_count }}{% endif %}
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </article>
+      </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<div class="modal fade" id="photoModal" tabindex="-1" aria-label="{% trans 'Photo' %}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content ic-modal">
+      <button type="button" class="btn-close btn-close-white ic-modal-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+      <img class="ic-modal-img" alt="">
+      <div class="ic-modal-caption"></div>
+    </div>
+  </div>
+</div>
+
+{% for price in recent %}
+<div class="modal fade" id="commentModal-{{ price.pk }}" tabindex="-1" aria-labelledby="commentTitle-{{ price.pk }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content ic-comment-modal">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title h6 fw-bold mb-0" id="commentTitle-{{ price.pk }}">{% trans "Comments" %}</h2>
+          <div class="small text-muted">{{ price.location.name }} · {{ price.price_riel|intcomma }}៛</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Close' %}"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="ic-comments">
+          {% for comment in price.comments.all %}
+            <li><strong>{{ comment.user.username }}</strong> {{ comment.text }}</li>
+          {% empty %}
+            <li class="text-muted">{% trans "No comments yet. Be the first." %}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% if user.is_authenticated %}
+        <form method="post" action="{% url 'comment_price' item.id price.pk %}" class="modal-footer ic-comment-form">
+          {% csrf_token %}
+          {% if selected_area %}<input type="hidden" name="area" value="{{ selected_area }}">{% endif %}
+          <label class="visually-hidden" for="comment-{{ price.pk }}">{% trans "Comment" %}</label>
+          <input id="comment-{{ price.pk }}" name="text" class="form-control"
+                 maxlength="300" placeholder="{% trans 'Write a comment' %}" required>
+          <button class="btn btn-brand" type="submit">{% trans "Send" %}</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+<script>
+  (function () {
+    document.querySelectorAll("[data-like-form]").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        var button = form.querySelector("button");
+        if (button.disabled) { return; }
+        button.disabled = true;
+        fetch(form.action, {
+          method: "POST",
+          body: new FormData(form),
+          headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" },
+          credentials: "same-origin"
+        }).then(function (response) {
+          var type = response.headers.get("content-type") || "";
+          if (!response.ok || type.indexOf("application/json") === -1) { throw new Error("fallback"); }
+          return response.json();
+        }).then(function (data) {
+          button.classList.toggle("is-on", data.liked);
+          button.setAttribute("aria-pressed", data.liked ? "true" : "false");
+          button.querySelector(".ic-like-count").textContent = data.count > 0 ? data.count : "";
+          button.disabled = false;
+        }).catch(function () {
+          form.submit();
+        });
+      });
+    });
+
+    var modal = document.getElementById("photoModal");
+    modal.addEventListener("show.bs.modal", function (event) {
+      var trigger = event.relatedTarget;
+      modal.querySelector(".ic-modal-img").src = trigger.dataset.photo;
+      modal.querySelector(".ic-modal-caption").textContent = trigger.dataset.caption;
+    });
+    modal.addEventListener("hidden.bs.modal", function () {
+      modal.querySelector(".ic-modal-img").removeAttribute("src");
+    });
+
+    document.querySelectorAll(".ic-mark[data-left]").forEach(function (mark) {
+      mark.style.left = mark.dataset.left + "%";
+    });
+
+    var openCommentsId = "{{ open_comments|default:'' }}";
+    if (openCommentsId) {
+      var commentModal = document.getElementById("commentModal-" + openCommentsId);
+      if (commentModal) { new bootstrap.Modal(commentModal).show(); }
+    }
+  })();
+</script>
+{% endblock %}

@@ -1,0 +1,447 @@
+{% extends "web/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Submit a price" %} · Battambang Price Guide{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link href="{% static 'web/css/submit_extra.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-10">
+
+    <div class="sp-intro">
+      <h1>{% trans "Submit a price" %}</h1>
+      <p>{% trans "Tell us what you paid or saw. A moderator checks it before it appears on the site." %}</p>
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" novalidate data-usd-rate="{{ usd_rate }}">
+      {% csrf_token %}
+
+      <div class="sp-grid">
+
+        <section class="sp-card sp-card-what">
+          <div class="sp-step-head"><span class="sp-step-num">1</span><h2>{% trans "What did you buy?" %}</h2></div>
+          {% include "web/_field.html" with field=form.category %}
+          <div id="row-item">
+            {% include "web/_field.html" with field=form.item %}
+          </div>
+          <div class="form-check form-switch sp-switch">
+            {{ form.not_listed }}
+            <label class="form-check-label" for="{{ form.not_listed.id_for_label }}">{{ form.not_listed.label }}</label>
+          </div>
+          <div id="row-suggested">
+            {% include "web/_field.html" with field=form.suggested_name %}
+            <div class="form-text">{% trans "A moderator will add it to the list." %}</div>
+          </div>
+        </section>
+
+        <section class="sp-card sp-card-where" id="spCardWhere">
+          <div class="sp-step-head"><span class="sp-step-num">2</span><h2>{% trans "Where?" %}</h2></div>
+          <div id="row-location">
+            {% include "web/_field.html" with field=form.location %}
+            <div class="sp-pin-note" id="pinNote" hidden></div>
+          </div>
+          <div class="form-check form-switch sp-switch">
+            {{ form.new_place }}
+            <label class="form-check-label" for="{{ form.new_place.id_for_label }}">{{ form.new_place.label }}</label>
+          </div>
+          <div id="row-newplace">
+            {% include "web/_field.html" with field=form.new_place_area %}
+            {% include "web/_field.html" with field=form.new_place_name %}
+
+            <div class="sp-map-box">
+              <div class="sp-map-title"><i data-lucide="map-pin" class="icon-btn" aria-hidden="true"></i> {% trans "Show us where it is" %} <span>({% trans "optional" %})</span></div>
+              <div class="sp-map-search">
+                <input type="search" id="mapSearch" class="form-control" placeholder="{% trans 'Search a place name, e.g. Phsar Nath' %}" autocomplete="off">
+                <button type="button" class="btn btn-ghost" id="mapSearchBtn">{% trans "Search" %}</button>
+                <button type="button" class="btn btn-ghost" id="mapLocate" title="{% trans 'Use my location' %}" aria-label="{% trans 'Use my location' %}"><i data-lucide="locate-fixed" class="icon-btn" aria-hidden="true"></i></button>
+              </div>
+              <ul class="sp-map-results" id="mapResults" hidden></ul>
+              <div id="placeMap" class="sp-map" role="application" aria-label="{% trans 'Map. Tap to drop a pin on the place.' %}"></div>
+              <div class="sp-map-hint" id="mapHint">{% trans "Tap the map to drop a pin. You can drag it to adjust." %}</div>
+              <button type="button" class="btn btn-link btn-sm p-0" id="mapClear" hidden>{% trans "Remove pin" %}</button>
+              {{ form.new_place_lat }}
+              {{ form.new_place_lng }}
+              {% for error in form.new_place_lat.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              {% for error in form.new_place_lng.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            <div class="form-text">{% trans "A moderator checks the place before it appears for everyone." %}</div>
+          </div>
+        </section>
+
+        <section class="sp-card sp-card-price">
+          <div class="sp-step-head"><span class="sp-step-num">3</span><h2>{% trans "How much?" %}</h2></div>
+          <div class="row g-3">
+            <div class="col-7">{% include "web/_field.html" with field=form.price %}</div>
+            <div class="col-5">{% include "web/_field.html" with field=form.currency %}</div>
+          </div>
+          <div class="sp-price-preview" id="pricePreview" hidden></div>
+
+          {% include "web/_field.html" with field=form.price_date %}
+          <div class="sp-chips">
+            <button type="button" class="sp-chip" data-day-offset="0">{% trans "Today" %}</button>
+            <button type="button" class="sp-chip" data-day-offset="1">{% trans "Yesterday" %}</button>
+          </div>
+        </section>
+
+        <section class="sp-card sp-card-photo">
+          <div class="sp-step-head"><span class="sp-step-num">4</span><h2>{% trans "Add a photo" %}</h2></div>
+          {% include "web/_field.html" with field=form.photo %}
+          <div class="sp-photo-error text-danger small" id="photoError" hidden></div>
+          <div class="sp-photo-preview" id="photoPreview" hidden>
+            <img alt="{% trans 'Photo preview' %}">
+            <button type="button" class="btn btn-link btn-sm" id="photoRemove">{% trans "Remove photo" %}</button>
+          </div>
+          <div class="form-text">{% trans "A receipt or a menu helps moderators check the price. JPG, PNG or WebP, up to 5 MB." %}</div>
+        </section>
+
+      </div>
+
+      <div class="sp-submit">
+        <div class="sp-summary" id="spSummary" hidden></div>
+        <button class="btn btn-brand btn-lg" type="submit">
+          <i data-lucide="send" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Send for review" %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{{ location_pins|json_script:"location-pins" }}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var form = document.querySelector("form[data-usd-rate]");
+  var category = $("id_category");
+  var item = $("id_item");
+  var notListed = $("id_not_listed");
+  var newPlace = $("id_new_place");
+  if (!form || !category || !item || !notListed || !newPlace) { return; }
+
+  var usdRate = parseFloat(form.dataset.usdRate) || 4000;
+  var PINS = JSON.parse($("location-pins").textContent);
+  var location_ = $("id_location");
+  var suggested = $("id_suggested_name");
+  var placeName = $("id_new_place_name");
+  var price = $("id_price");
+  var currency = $("id_currency");
+  var dateInput = $("id_price_date");
+  var whereCard = $("spCardWhere");
+
+  var REFERRER = "strict-origin-when-cross-origin";
+
+  function show(id, on) {
+    var element = $(id);
+    if (element) { element.hidden = !on; }
+  }
+
+  function filterItems() {
+    var chosen = category.value;
+    Array.prototype.forEach.call(item.options, function (option) {
+      var match = !option.value || !chosen || option.dataset.category === chosen;
+      option.hidden = !match;
+      option.disabled = !match;
+    });
+    var current = item.options[item.selectedIndex];
+    if (current && current.value && current.disabled) { item.value = ""; }
+  }
+
+  function sync() {
+    show("row-item", !notListed.checked);
+    show("row-suggested", notListed.checked);
+    show("row-location", !newPlace.checked);
+    show("row-newplace", newPlace.checked);
+    whereCard.classList.toggle("is-tall", newPlace.checked);
+    if (newPlace.checked) { ensureMap(); }
+    updatePinNote();
+    updateSummary();
+  }
+
+  var CENTER = [13.0957, 103.2022];
+  var mapEl = $("placeMap");
+  var latInput = $("id_new_place_lat");
+  var lngInput = $("id_new_place_lng");
+  var hint = $("mapHint");
+  var clearButton = $("mapClear");
+  var map = null;
+  var marker = null;
+
+  function writePin(lat, lng) {
+    latInput.value = lat.toFixed(6);
+    lngInput.value = lng.toFixed(6);
+    hint.textContent = "{% trans 'Pin saved. Drag it to adjust.' %}";
+    clearButton.hidden = false;
+  }
+
+  function setPin(lat, lng, pan) {
+    if (!map) { return; }
+    if (marker) {
+      marker.setLatLng([lat, lng]);
+    } else {
+      marker = L.marker([lat, lng], { draggable: true }).addTo(map);
+      marker.on("dragend", function () {
+        var point = marker.getLatLng();
+        writePin(point.lat, point.lng);
+      });
+    }
+    if (pan) { map.setView([lat, lng], Math.max(map.getZoom(), 17)); }
+    writePin(lat, lng);
+  }
+
+  function ensureMap() {
+    if (!window.L || !mapEl) {
+      hint.textContent = "{% trans 'The map could not load. You can still send the price without a pin.' %}";
+      return;
+    }
+    if (map) {
+      setTimeout(function () { map.invalidateSize(); }, 60);
+      return;
+    }
+    map = L.map(mapEl).setView(CENTER, 14);
+    var tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap contributors",
+      referrerPolicy: REFERRER
+    }).addTo(map);
+    var tileErrors = 0;
+    tiles.on("tileerror", function () {
+      tileErrors += 1;
+      if (tileErrors === 3) {
+        hint.textContent = "{% trans 'The map tiles could not load. You can still send the price without a pin.' %}";
+      }
+    });
+    map.on("click", function (event) { setPin(event.latlng.lat, event.latlng.lng, false); });
+    if (latInput.value && lngInput.value) {
+      setPin(parseFloat(latInput.value), parseFloat(lngInput.value), true);
+    }
+    setTimeout(function () { map.invalidateSize(); }, 60);
+  }
+
+  window.addEventListener("resize", function () {
+    if (map) { map.invalidateSize(); }
+  });
+
+  clearButton.addEventListener("click", function () {
+    if (marker && map) { map.removeLayer(marker); marker = null; }
+    latInput.value = "";
+    lngInput.value = "";
+    hint.textContent = "{% trans 'Tap the map to drop a pin. You can drag it to adjust.' %}";
+    clearButton.hidden = true;
+  });
+
+  var searchInput = $("mapSearch");
+  var searchButton = $("mapSearchBtn");
+  var results = $("mapResults");
+
+  function runSearch() {
+    var query = searchInput.value.trim();
+    if (!query || !map) { return; }
+    searchButton.disabled = true;
+    results.hidden = true;
+    var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&countrycodes=kh" +
+      "&viewbox=103.05,13.25,103.35,12.95&q=" + encodeURIComponent(query);
+    fetch(url, { referrerPolicy: REFERRER, headers: { "Accept": "application/json" } })
+      .then(function (response) { if (!response.ok) { throw new Error("search"); } return response.json(); })
+      .then(function (list) {
+        results.innerHTML = "";
+        if (!list.length) {
+          var none = document.createElement("li");
+          none.className = "sp-map-none";
+          none.textContent = "{% trans 'Nothing found. Try another name, or tap the map.' %}";
+          results.appendChild(none);
+        }
+        list.forEach(function (place) {
+          var li = document.createElement("li");
+          var button = document.createElement("button");
+          button.type = "button";
+          button.textContent = place.display_name;
+          button.addEventListener("click", function () {
+            setPin(parseFloat(place.lat), parseFloat(place.lon), true);
+            results.hidden = true;
+          });
+          li.appendChild(button);
+          results.appendChild(li);
+        });
+        results.hidden = false;
+      })
+      .catch(function () {
+        hint.textContent = "{% trans 'Search is not available right now. Tap the map instead.' %}";
+      })
+      .then(function () { searchButton.disabled = false; });
+  }
+
+  searchButton.addEventListener("click", runSearch);
+  searchInput.addEventListener("keydown", function (event) {
+    if (event.key === "Enter") { event.preventDefault(); runSearch(); }
+  });
+
+  $("mapLocate").addEventListener("click", function () {
+    if (!navigator.geolocation || !map) {
+      hint.textContent = "{% trans 'Your browser cannot share your location. Tap the map instead.' %}";
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(function (position) {
+      setPin(position.coords.latitude, position.coords.longitude, true);
+    }, function () {
+      hint.textContent = "{% trans 'Could not get your location. Tap the map instead.' %}";
+    });
+  });
+
+  function updatePinNote() {
+    var note = $("pinNote");
+    var chosen = location_ ? location_.value : "";
+    if (note) {
+      note.hidden = !(chosen && PINS[chosen]);
+      note.textContent = "{% trans 'This place already has a map pin.' %}";
+    }
+  }
+
+  function khmerToAscii(text) {
+    return text.replace(/[\u17E0-\u17E9]/g, function (c) { return String(c.charCodeAt(0) - 0x17E0); });
+  }
+
+  function parsedPrice() {
+    var value = parseFloat((price.value || "").replace(/,/g, ""));
+    return isNaN(value) || value <= 0 ? null : value;
+  }
+
+  function formatNumber(value) {
+    return Math.round(value).toLocaleString("en-US");
+  }
+
+  function priceText() {
+    var value = parsedPrice();
+    if (value === null) { return ""; }
+    if (currency.value === "USD") {
+      return value.toLocaleString("en-US") + " USD = " + formatNumber(value * usdRate) + "\u17DB";
+    }
+    return formatNumber(value) + "\u17DB";
+  }
+
+  function updatePreview() {
+    var box = $("pricePreview");
+    var text = priceText();
+    box.hidden = !text;
+    box.textContent = text;
+  }
+
+  price.addEventListener("input", function () {
+    var fixed = khmerToAscii(price.value);
+    if (fixed !== price.value) { price.value = fixed; }
+    updatePreview();
+    updateSummary();
+  });
+  currency.addEventListener("change", function () { updatePreview(); updateSummary(); });
+
+  var chips = document.querySelectorAll("[data-day-offset]");
+
+  function isoForOffset(offset) {
+    var base = (dateInput.max || new Date().toISOString().slice(0, 10)).split("-");
+    var date = new Date(Date.UTC(+base[0], +base[1] - 1, +base[2] - offset));
+    return date.toISOString().slice(0, 10);
+  }
+
+  function markChips() {
+    Array.prototype.forEach.call(chips, function (chip) {
+      chip.classList.toggle("is-on", dateInput.value === isoForOffset(parseInt(chip.dataset.dayOffset, 10)));
+    });
+  }
+
+  Array.prototype.forEach.call(chips, function (chip) {
+    chip.addEventListener("click", function () {
+      dateInput.value = isoForOffset(parseInt(chip.dataset.dayOffset, 10));
+      markChips();
+    });
+  });
+  dateInput.addEventListener("change", markChips);
+
+  var photo = $("id_photo");
+  var preview = $("photoPreview");
+  var photoError = $("photoError");
+  var MAX_BYTES = 5 * 1024 * 1024;
+  var TYPES = ["image/jpeg", "image/png", "image/webp"];
+  var previewUrl = null;
+
+  function clearPhoto() {
+    photo.value = "";
+    preview.hidden = true;
+    if (previewUrl) { URL.revokeObjectURL(previewUrl); previewUrl = null; }
+  }
+
+  if (photo) {
+    photo.addEventListener("change", function () {
+      photoError.hidden = true;
+      var file = photo.files && photo.files[0];
+      if (!file) { clearPhoto(); return; }
+      if (TYPES.indexOf(file.type) === -1) {
+        clearPhoto();
+        photoError.textContent = "{% trans 'Only JPG, PNG or WebP photos are allowed.' %}";
+        photoError.hidden = false;
+        return;
+      }
+      if (file.size > MAX_BYTES) {
+        clearPhoto();
+        photoError.textContent = "{% trans 'The photo must be 5 MB or smaller.' %}";
+        photoError.hidden = false;
+        return;
+      }
+      if (previewUrl) { URL.revokeObjectURL(previewUrl); }
+      previewUrl = URL.createObjectURL(file);
+      preview.querySelector("img").src = previewUrl;
+      preview.hidden = false;
+    });
+    $("photoRemove").addEventListener("click", clearPhoto);
+  }
+
+  function selectedText(select) {
+    var option = select && select.options[select.selectedIndex];
+    return option && option.value ? option.text.split(" \u00B7 ")[0] : "";
+  }
+
+  function updateSummary() {
+    var box = $("spSummary");
+    var what = notListed.checked ? suggested.value.trim() : selectedText(item);
+    var where = newPlace.checked ? placeName.value.trim() : selectedText(location_);
+    var cost = priceText();
+    if (what && where && cost) {
+      box.textContent = what + " · " + where + " · " + cost;
+      box.hidden = false;
+    } else {
+      box.hidden = true;
+    }
+  }
+
+  category.addEventListener("change", function () { filterItems(); updateSummary(); });
+  item.addEventListener("change", function () {
+    var chosen = item.options[item.selectedIndex];
+    if (chosen && chosen.value && !category.value) { category.value = chosen.dataset.category; }
+    updateSummary();
+  });
+  notListed.addEventListener("change", sync);
+  newPlace.addEventListener("change", sync);
+  [suggested, placeName].forEach(function (input) {
+    if (input) { input.addEventListener("input", updateSummary); }
+  });
+  if (location_) {
+    location_.addEventListener("change", function () { updatePinNote(); updateSummary(); });
+  }
+
+  filterItems();
+  sync();
+  updatePreview();
+  markChips();
+})();
+</script>
+{% endblock %}

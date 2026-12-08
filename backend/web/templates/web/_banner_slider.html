@@ -1,0 +1,45 @@
+{% if banners %}
+<section class="banner-slider mb-5" aria-label="Featured">
+  <div id="homeBanners" class="carousel slide carousel-fade" data-bs-ride="carousel" data-bs-interval="3000" data-bs-pause="hover">
+    {% if banners|length > 1 %}
+      <div class="carousel-indicators">
+        {% for banner in banners %}
+          <button type="button" data-bs-target="#homeBanners" data-bs-slide-to="{{ forloop.counter0 }}"
+                  {% if forloop.first %}class="active" aria-current="true"{% endif %}
+                  aria-label="Slide {{ forloop.counter }}"></button>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="carousel-inner">
+      {% for banner in banners %}
+        <div class="carousel-item {% if forloop.first %}active{% endif %}">
+          <img class="banner-slide-img" src="{{ banner.image.url }}" alt="{{ banner.title }}">
+          <div class="banner-overlay">
+            <div class="banner-text">
+              <h2 class="banner-title">{{ banner.title }}</h2>
+              {% if banner.subtitle %}<p class="banner-subtitle">{{ banner.subtitle }}</p>{% endif %}
+              {% if banner.link_url %}
+                <a class="banner-btn" href="{{ banner.link_url }}"{% if banner.link_url|slice:":4" == "http" %} target="_blank" rel="noopener"{% endif %}>
+                  {{ banner.button_text|default:"See Direction" }}<i data-lucide="arrow-right" class="icon-btn ms-2" aria-hidden="true"></i>
+                </a>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    {% if banners|length > 1 %}
+      <button class="carousel-control-prev" type="button" data-bs-target="#homeBanners" data-bs-slide="prev">
+        <i data-lucide="chevron-left" class="icon-card" aria-hidden="true"></i>
+        <span class="visually-hidden">Previous</span>
+      </button>
+      <button class="carousel-control-next" type="button" data-bs-target="#homeBanners" data-bs-slide="next">
+        <i data-lucide="chevron-right" class="icon-card" aria-hidden="true"></i>
+        <span class="visually-hidden">Next</span>
+      </button>
+    {% endif %}
+  </div>
+</section>
+{% endif %}

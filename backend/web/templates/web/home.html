@@ -1,0 +1,352 @@
+{% extends "web/base.html" %}
+{% load static humanize i18n %}
+
+{% block extra_head %}
+<link href="{% static 'web/css/home_extra.css' %}" rel="stylesheet">
+{% endblock %}
+
+{% block content %}
+{% include "web/_banner_slider.html" %}
+
+<section class="hero row align-items-center g-5">
+  <div class="col-lg-7">
+    <div class="eyebrow">
+      <i data-lucide="map-pin" class="icon-btn" aria-hidden="true"></i>
+      {% trans "Battambang City, Cambodia" %}
+    </div>
+    <h1 class="hero-title">{% trans "Know the fair price before you pay." %}</h1>
+    <p class="hero-lead">{% trans "Real local prices, reported by the community and checked by our moderators." %}</p>
+
+    <div class="d-flex flex-wrap gap-3 mt-4">
+      <a class="btn btn-brand btn-lg" href="{% url 'browse' %}">{% trans "Browse prices" %}</a>
+      <a class="btn btn-ghost btn-lg" href="{% url 'submit_price' %}">{% trans "Submit a price" %}</a>
+    </div>
+
+    <ul class="trust-row list-unstyled d-flex flex-wrap gap-4 mt-4 mb-0">
+      <li>
+        <i data-lucide="shield-check" class="icon-btn" aria-hidden="true"></i>
+        {% trans "Admin verified" %}
+      </li>
+      {% if report_count %}
+      <li>
+        <i data-lucide="users" class="icon-btn" aria-hidden="true"></i>
+        {% blocktrans count counter=report_count %}{{ counter }} local report{% plural %}{{ counter }} local reports{% endblocktrans %}
+      </li>
+      {% endif %}
+    </ul>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="hero-art">
+      <span class="hero-tile" aria-hidden="true"></span>
+      <div class="hero-frame">
+        <div class="hero-photo" role="img" aria-label="{% trans 'A street in Battambang' %}">
+          <div class="hero-photo-img"></div>
+          <div class="hero-caption">
+            <span class="caption-icon" aria-hidden="true">
+              <i data-lucide="map-pin" class="icon-card" aria-hidden="true"></i>
+            </span>
+            <span>
+              <strong class="d-block">{% trans "Made for Battambang" %}</strong>
+              <small>{% trans "Fair prices. Confident choices." %}</small>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% if home_stats.prices %}
+<section class="stats-strip mt-5" aria-label="{% trans 'Site statistics' %}">
+  <div class="row g-3">
+    <div class="col-6 col-lg-3">
+      <div class="stat-card">
+        <i data-lucide="receipt" aria-hidden="true"></i>
+        <div>
+          <div class="stat-number">{{ home_stats.prices }}</div>
+          <div class="stat-label">{% trans "Approved prices" %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-card">
+        <i data-lucide="package" aria-hidden="true"></i>
+        <div>
+          <div class="stat-number">{{ home_stats.items }}</div>
+          <div class="stat-label">{% trans "Items tracked" %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-card">
+        <i data-lucide="map-pin" aria-hidden="true"></i>
+        <div>
+          <div class="stat-number">{{ home_stats.places }}</div>
+          <div class="stat-label">{% trans "Places" %}</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="stat-card">
+        <i data-lucide="users" aria-hidden="true"></i>
+        <div>
+          <div class="stat-number">{{ home_stats.contributors }}</div>
+          <div class="stat-label">{% trans "Contributors" %}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="mt-5">
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <h2 class="h4 fw-bold mb-0">{% trans "Browse by category" %}</h2>
+    <a class="small fw-semibold text-decoration-none" href="{% url 'browse' %}">{% trans "See all prices →" %}</a>
+  </div>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+    {% for category in categories %}
+      <div class="col">
+        <a href="{% url 'browse' %}?category={{ category.id }}" class="cat-card tone-{{ category.tone }}">
+          <span class="cat-icon" aria-hidden="true"><i data-lucide="{{ category.icon }}" class="icon-card"></i></span>
+          <span class="cat-body">
+            <strong class="cat-name">{{ category.name_en }}</strong>
+            {% if category.name_km %}<span class="cat-km" lang="km">{{ category.name_km }}</span>{% endif %}
+            <span class="cat-count">{% blocktrans count counter=category.item_count %}{{ counter }} item{% plural %}{{ counter }} items{% endblocktrans %}</span>
+          </span>
+          <i data-lucide="arrow-right" class="cat-arrow icon-btn" aria-hidden="true"></i>
+        </a>
+      </div>
+    {% empty %}
+      <p class="text-muted">{% trans "No categories yet. Add some in the admin." %}</p>
+    {% endfor %}
+  </div>
+</section>
+
+{% if latest_prices %}
+<section class="mt-5 pt-2" aria-labelledby="latestHeading">
+  <div class="d-flex justify-content-between align-items-end mb-3">
+    <h2 class="h4 fw-bold mb-0" id="latestHeading">{% trans "Latest approved prices" %}</h2>
+    <a class="small fw-semibold text-decoration-none" href="{% url 'browse' %}">{% trans "See all prices →" %}</a>
+  </div>
+  <div class="row row-cols-2 row-cols-lg-4 g-3">
+    {% for price in latest_prices %}
+      {% with photo=price.photos.all|first %}
+      <div class="col">
+        <a class="lp-card" href="{% url 'item_detail' price.item_id %}#price-{{ price.pk }}">
+          <div class="lp-photo">
+            {% if photo %}
+              <img src="{{ photo.image.url }}" alt="{{ price.item.name_en }} · {{ price.location.name }}" loading="lazy">
+            {% else %}
+              <div class="lp-photo-empty" aria-hidden="true"><i data-lucide="image" class="icon-card"></i></div>
+            {% endif %}
+            <span class="lp-price">{{ price.price_riel|intcomma }}៛</span>
+          </div>
+          <div class="lp-body">
+            <div class="lp-item">{{ price.item.name_en }}</div>
+            <div class="lp-place">{{ price.location.name }}</div>
+            <div class="lp-meta">{{ price.created_at|timesince }} {% trans "ago" %} · {{ price.user.username }}</div>
+          </div>
+        </a>
+      </div>
+      {% endwith %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="mt-5 pt-2">
+  <div class="text-center mb-4">
+    <h2 class="h4 fw-bold mb-1">{% trans "How it works" %}</h2>
+    <p class="text-muted mb-0">{% trans "Three steps to a fairer price." %}</p>
+  </div>
+  <div class="row g-4">
+    <div class="col-12 col-md-4">
+      <div class="how-card">
+        <span class="how-number">1</span>
+        <i data-lucide="search" class="how-icon icon-card" aria-hidden="true"></i>
+        <h3>{% trans "Look up a price" %}</h3>
+        <p>{% trans "Search an item and see the usual range in Battambang, plus whether a quote is cheap, normal or too high." %}</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="how-card">
+        <span class="how-number">2</span>
+        <i data-lucide="square-pen" class="how-icon icon-card" aria-hidden="true"></i>
+        <h3>{% trans "Share what you paid" %}</h3>
+        <p>{% trans "Verified contributors add the price they saw, with a receipt or menu photo if they have one." %}</p>
+      </div>
+    </div>
+    <div class="col-12 col-md-4">
+      <div class="how-card">
+        <span class="how-number">3</span>
+        <i data-lucide="badge-check" class="how-icon icon-card" aria-hidden="true"></i>
+        <h3>{% trans "Moderators check it" %}</h3>
+        <p>{% trans "Every price is reviewed before it counts, and unusual ones are flagged for a closer look." %}</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mt-5 pt-2">
+  <div class="trust-panel">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-4">
+        <h2 class="h4 fw-bold">{% trans "Why you can trust these prices" %}</h2>
+        <p>{% trans "Anyone can quote a price. Here is how we keep the numbers honest." %}</p>
+      </div>
+      <div class="col-lg-8">
+        <div class="row g-4">
+          <div class="col-12 col-sm-6">
+            <div class="trust-item">
+              <i data-lucide="smartphone" aria-hidden="true"></i>
+              <div>
+                <h3>{% trans "Verified contributors" %}</h3>
+                <p>{% trans "Everyone who posts a price confirms their phone number through Telegram first." %}</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="trust-item">
+              <i data-lucide="badge-check" aria-hidden="true"></i>
+              <div>
+                <h3>{% trans "Reviewed by moderators" %}</h3>
+                <p>{% trans "A price only counts after a moderator has looked at it and approved it." %}</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="trust-item">
+              <i data-lucide="filter" aria-hidden="true"></i>
+              <div>
+                <h3>{% trans "Automatic checks" %}</h3>
+                <p>{% trans "Prices that look far too high or too low, and repeated reports, are flagged for a second look." %}</p>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-sm-6">
+            <div class="trust-item">
+              <i data-lucide="history" aria-hidden="true"></i>
+              <div>
+                <h3>{% trans "Recent prices only" %}</h3>
+                <p>{% trans "Only prices from the last 90 days are used, so old prices do not mislead you." %}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="mt-5 pt-2" aria-labelledby="faqHeading">
+  <div class="text-center mb-4">
+    <h2 class="h4 fw-bold mb-1" id="faqHeading">{% trans "Frequently asked questions" %}</h2>
+    <p class="text-muted mb-0">{% trans "Quick answers about how the guide works." %}</p>
+  </div>
+  <div class="accordion faq-accordion mx-auto" id="faqAccordion" style="max-width: 820px;">
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button" type="button" data-bs-toggle="collapse" data-bs-target="#faq1" aria-expanded="true" aria-controls="faq1">
+          {% trans "Who adds the prices?" %}
+        </button>
+      </h3>
+      <div id="faq1" class="accordion-collapse collapse show" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans "People who live in or visit Battambang. Everyone who posts a price confirms their phone number through Telegram first, and a moderator checks each price before it appears." %}</div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq2" aria-expanded="false" aria-controls="faq2">
+          {% trans 'What do "cheap", "normal" and "overpriced" mean?' %}
+        </button>
+      </h3>
+      <div id="faq2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans "We compare a price with the range of recent approved prices for the same item. If there are not enough reports yet, we say we cannot judge it rather than guess." %}</div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq3" aria-expanded="false" aria-controls="faq3">
+          {% trans "Why was my price flagged or not shown?" %}
+        </button>
+      </h3>
+      <div id="faq3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans "Prices wait for a moderator before they count. Automatic checks flag a price that is far from the usual range, for example an extra zero, or the same price reported twice in a day. A moderator then confirms it or rejects it, and you can see the reason in your submissions." %}</div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq4" aria-expanded="false" aria-controls="faq4">
+          {% trans "How old can a price be?" %}
+        </button>
+      </h3>
+      <div id="faq4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans "Only approved prices from the last 90 days are used in the averages and the fair-price check, so old prices do not mislead you." %}</div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq5" aria-expanded="false" aria-controls="faq5">
+          {% trans "How do I add a price?" %}
+        </button>
+      </h3>
+      <div id="faq5" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans 'Create an account, confirm your phone number through the Telegram bot, then open "Submit a price". Choose the item and the place, enter what you paid, and add a photo of the receipt or menu if you have one. If your item or place is not in the list, you can add a new one and a moderator will review it.' %}</div>
+      </div>
+    </div>
+
+    <div class="accordion-item">
+      <h3 class="accordion-header">
+        <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#faq6" aria-expanded="false" aria-controls="faq6">
+          {% trans "Are the prices guaranteed?" %}
+        </button>
+      </h3>
+      <div id="faq6" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+        <div class="accordion-body">{% trans "No. Prices are reported by users and checked by moderators, so use them as a guide, not a guarantee. A seller can always charge a different price on the day." %}</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="mt-5 pt-2" aria-labelledby="aboutHeading">
+  <div class="about-panel">
+    <div class="row g-4 align-items-center">
+      <div class="col-lg-7">
+        <h2 class="h4 fw-bold" id="aboutHeading">{% trans "About this project" %}</h2>
+        <p>{% trans "Tourists and locals in Battambang often do not know what a fair price is for a drink, a meal or a ride. The Battambang Price Guide is a student thesis project that collects real prices from the community and turns them into a simple answer: cheap, normal or overpriced." %}</p>
+        <p class="mb-0">{% trans "Contributors share what they paid, moderators check every report, and automatic checks catch typing mistakes, so the numbers stay honest." %}</p>
+      </div>
+      <div class="col-lg-5">
+        <div class="about-fact"><i data-lucide="graduation-cap" aria-hidden="true"></i>{% trans "A student thesis project" %}</div>
+        <div class="about-fact"><i data-lucide="map-pin" aria-hidden="true"></i>{% trans "Made for Battambang City" %}</div>
+        <div class="about-fact"><i data-lucide="shield-check" aria-hidden="true"></i>{% trans "Every price reviewed by a moderator" %}</div>
+        <div class="about-fact"><i data-lucide="code-2" aria-hidden="true"></i>{% trans "Built with Django, PostgreSQL and Bootstrap" %}</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band mt-5">
+  <div>
+    <h2>{% trans "Saw a price in Battambang?" %}</h2>
+    <p>{% trans "Share it and help your neighbours pay a fair price." %}</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    {% if user.is_authenticated %}
+      <a class="btn btn-brand btn-lg" href="{% url 'submit_price' %}">{% trans "Submit a price" %}</a>
+      <a class="btn btn-cta-outline btn-lg" href="{% url 'browse' %}">{% trans "Browse prices" %}</a>
+    {% else %}
+      <a class="btn btn-brand btn-lg" href="{% url 'register' %}">{% trans "Create an account" %}</a>
+      <a class="btn btn-cta-outline btn-lg" href="{% url 'login' %}">{% trans "Log in" %}</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

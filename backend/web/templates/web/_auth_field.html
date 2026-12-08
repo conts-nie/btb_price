@@ -1,0 +1,10 @@
+<div class="au-field">
+  <label class="au-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {{ field }}
+  {% if hint %}
+    <div class="au-hint">{{ hint }}</div>
+  {% elif field.help_text %}
+    <div class="au-hint">{{ field.help_text }}</div>
+  {% endif %}
+  {% for error in field.errors %}<div class="au-error">{{ error }}</div>{% endfor %}
+</div>

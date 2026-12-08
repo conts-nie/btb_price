@@ -1,0 +1,102 @@
+{% extends "web/manage/base_manage.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Edit price" %} · Battambang Price Guide{% endblock %}
+
+{% block manage_content %}
+<a class="small" href="{% url 'manage_review' %}">&larr; {% trans "Back to review queue" %}</a>
+<h1 class="h3 fw-bold mt-1 mb-3">{% trans "Edit price" %}</h1>
+
+<div class="row g-4">
+
+  <div class="col-12 col-xl-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body">
+        <h2 class="h6 fw-bold mb-3">{% trans "Evidence" %}</h2>
+
+        {% for photo in submission.photos.all %}
+          <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+            <img class="review-photo mb-2" src="{{ photo.image.url }}" alt="{% trans 'Photo' %} {{ forloop.counter }}">
+          </a>
+        {% empty %}
+          <div class="review-photo review-photo-empty mb-2">{% trans "No photo" %}</div>
+        {% endfor %}
+
+        <div class="small text-muted mt-2">
+          {% trans "By" %} {{ submission.user.username }} · {{ submission.get_source_display }} ·
+          {% trans "submitted" %} {{ submission.created_at|date:"j M Y, H:i" }}
+        </div>
+
+        {% if not submission.item_id %}
+          <div class="small mt-2"><strong>{% trans "User typed:" %}</strong> {{ submission.suggested_name }}</div>
+        {% endif %}
+
+        <div class="small mt-2">
+          <strong>{% trans "Place:" %}</strong> {{ submission.location.name }}
+          {% if submission.location.area %}· {{ submission.location.area.name }}{% endif %}
+          {% if not submission.location.is_approved %}
+            <span class="badge text-bg-info">{% trans "new place, approved together with this price" %}</span>
+          {% endif %}
+          <br>
+          <a href="{% url 'admin:catalog_location_change' submission.location.pk %}">{% trans "Edit this place" %}</a>
+          {% if submission.location.directions_url %}
+            · <a href="{{ submission.location.directions_url }}" target="_blank" rel="noopener">{% trans "Open in Google Maps" %}</a>
+          {% endif %}
+        </div>
+
+        <div class="small mt-2"><strong>{% trans "Compared with approved prices:" %}</strong> {{ context_text }}</div>
+
+        {% if submission.is_outlier or submission.is_duplicate %}
+          <div class="alert alert-warning py-2 px-3 small mt-3 mb-0">
+            <strong>{% trans "Flagged." %}</strong> {{ submission.flag_note }}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-7">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-3">{% trans "What was bought" %}</h2>
+          {% include "web/manage/_field.html" with field=form.category %}
+          {% include "web/manage/_field.html" with field=form.item %}
+          {% include "web/manage/_field.html" with field=form.new_item_name_en %}
+          {% include "web/manage/_field.html" with field=form.new_item_name_km %}
+          {% include "web/manage/_field.html" with field=form.new_item_unit %}
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-3">{% trans "Place and price" %}</h2>
+          {% include "web/manage/_field.html" with field=form.location %}
+          <div class="row">
+            <div class="col-12 col-md-6">{% include "web/manage/_field.html" with field=form.price_riel %}</div>
+            <div class="col-12 col-md-6">{% include "web/manage/_field.html" with field=form.price_date %}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body">
+          <h2 class="h6 fw-bold mb-3">{% trans "Decision" %}</h2>
+          {% include "web/manage/_field.html" with field=form.decision %}
+          {% if submission.is_outlier or submission.is_duplicate %}
+            {% include "web/manage/_field.html" with field=form.confirm_flagged %}
+          {% endif %}
+          {% include "web/manage/_field.html" with field=form.reason %}
+        </div>
+      </div><button type="submit" class="btn btn-brand px-4">{% trans "Save" %}</button>
+      <a class="btn btn-link" href="{% url 'manage_review' %}">{% trans "Cancel" %}</a>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

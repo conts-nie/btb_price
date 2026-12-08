@@ -1,0 +1,98 @@
+{% extends "web/base.html" %}
+{% load humanize i18n %}
+
+{% block title %}{% trans "Browse prices" %} · Battambang Price Guide{% endblock %}
+
+{% block content %}
+<h1 class="h3 fw-bold mb-1">{% trans "Browse prices" %}</h1>
+{% if selected.search %}
+  <p class="text-muted">
+    {% blocktrans with query=selected.search %}Results for “{{ query }}”{% endblocktrans %} ·
+    <a href="{% url 'browse' %}">{% trans "Clear search" %}</a>
+  </p>
+{% endif %}
+
+<form class="filter-bar row g-2 align-items-end my-3" method="get">
+  {% if selected.search %}<input type="hidden" name="search" value="{{ selected.search }}">{% endif %}
+  <div class="col-12 col-md-4">
+    <label class="form-label small fw-semibold" for="f-category">{% trans "Category" %}</label>
+    <select id="f-category" name="category" class="form-select">
+      <option value="">{% trans "All categories" %}</option>
+      {% for category in categories %}
+        <option value="{{ category.id }}" {% if selected.category == category.id %}selected{% endif %}>{{ category.name_en }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-3">
+    <label class="form-label small fw-semibold" for="f-area">{% trans "Area" %}</label>
+    <select id="f-area" name="area" class="form-select">
+      <option value="">{% trans "All of Battambang" %}</option>
+      {% for area in areas %}
+        <option value="{{ area.id }}" {% if selected.area == area.id %}selected{% endif %}>{{ area.name }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-3">
+    <label class="form-label small fw-semibold" for="f-sort">{% trans "Sort by" %}</label>
+    <select id="f-sort" name="sort" class="form-select">
+      <option value="">{% trans "Name" %}</option>
+      <option value="price_asc" {% if selected.sort == "price_asc" %}selected{% endif %}>{% trans "Average price, low to high" %}</option>
+      <option value="price_desc" {% if selected.sort == "price_desc" %}selected{% endif %}>{% trans "Average price, high to low" %}</option>
+    </select>
+  </div>
+  <div class="col-12 col-md-2">
+    <button class="btn btn-brand w-100" type="submit">{% trans "Apply" %}</button>
+  </div>
+</form>
+
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+  {% for item in page %}
+    <div class="col">
+      <a class="card price-card h-100 text-decoration-none"
+         href="{% url 'item_detail' item.id %}{% if selected.area %}?area={{ selected.area }}{% endif %}">
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-start gap-2">
+            <div>
+              <h2 class="h6 fw-bold mb-0">{{ item.name_en }}</h2>
+              {% if item.name_km %}<div class="small text-muted" lang="km">{{ item.name_km }}</div>{% endif %}
+            </div>
+            <span class="badge badge-soft">{{ item.category.name_en }}</span>
+          </div>
+
+          {% if item.report_count %}
+            <div class="price-range mt-3">{{ item.min_price|intcomma }}–{{ item.max_price|intcomma }}៛</div>
+            <div class="small text-muted">{% trans "per" %} {{ item.unit.name_en }}</div>
+            <div class="small mt-2">
+              {% trans "Average" %} {{ item.avg_price|floatformat:0|intcomma }}៛ ·
+              {% blocktrans count counter=item.report_count %}Based on {{ counter }} report{% plural %}Based on {{ counter }} reports{% endblocktrans %}
+            </div>
+            {% if item.report_count < min_reports %}
+              <span class="badge badge-soft mt-2">{% trans "Few reports so far" %}</span>
+            {% endif %}
+          {% else %}
+            <div class="text-muted mt-3">{% trans "No prices yet" %}</div>
+          {% endif %}
+        </div>
+      </a>
+    </div>
+  {% empty %}
+    <div class="col-12">
+      <div class="panel text-center text-muted">
+        {% trans "No items match your search. Try another word or clear the filters." %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+
+{% if page.has_other_pages %}
+  <nav class="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="{% trans 'Pages' %}">
+    {% if page.has_previous %}
+      <a class="btn btn-ghost btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.previous_page_number }}">{% trans "Previous" %}</a>
+    {% endif %}
+    <span class="small text-muted">{% blocktrans with num=page.number total=page.paginator.num_pages %}Page {{ num }} of {{ total }}{% endblocktrans %}</span>
+    {% if page.has_next %}
+      <a class="btn btn-ghost btn-sm" href="?{% if querystring %}{{ querystring }}&{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

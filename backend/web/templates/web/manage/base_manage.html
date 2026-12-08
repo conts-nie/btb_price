@@ -1,0 +1,196 @@
+{% extends "web/base.html" %}
+{% load i18n %}
+
+{% block content %}
+{% get_current_language as CURRENT_LANG %}
+<div class="manage-shell-bar">
+  <button type="button" class="sb-dj-trigger" id="manageSidebarToggle" aria-expanded="true" aria-label="{% trans 'Toggle sidebar' %}" title="{% trans 'Toggle sidebar' %}">
+    <i data-lucide="panel-left" class="icon-nav" aria-hidden="true"></i>
+  </button>
+  <span class="sb-dj-divider" aria-hidden="true"></span>
+  <span class="sb-dj-title">BTB Price Guide · {% trans "Moderator Portal" %}</span>
+</div>
+
+<div class="sb-dj-backdrop" id="manageSidebarBackdrop" aria-hidden="true"></div>
+
+<div class="manage-layout" id="manageLayout">
+  <aside class="manage-sidebar" id="manageSidebar" data-state="expanded" aria-label="{% trans 'Moderator navigation' %}">
+    <div class="sb-dj-header">
+      <a href="{% url 'manage_dashboard' %}" class="sb-dj-brand" title="BTB Price Guide">
+        <span class="sb-dj-mark" aria-hidden="true">៛</span>
+        <span class="sb-dj-brand-meta">
+          <strong>BTB Price Guide</strong>
+          <small>{% trans "Moderator Portal" %}</small>
+        </span>
+      </a>
+      <button type="button" class="sb-dj-close" id="manageSidebarClose" aria-label="{% trans 'Close sidebar' %}">
+        <i data-lucide="x" class="icon-btn" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="sb-dj-content">
+      <div class="manage-sidebar-group">{% trans "Overview" %}</div>
+      <nav class="nav flex-column sb-dj-nav">
+        <a class="nav-link {% if request.path == '/manage/' %}active{% endif %}" href="{% url 'manage_dashboard' %}" data-tooltip="{% trans 'Dashboard' %}">
+          <i data-lucide="layout-dashboard" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Dashboard" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/review' in request.path %}active{% endif %}" href="{% url 'manage_review' %}" data-tooltip="{% trans 'Review queue' %}">
+          <i data-lucide="clipboard-check" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Review queue" %}</span>
+        </a>
+      </nav>
+
+      <div class="sb-dj-sep" role="separator"></div>
+      <div class="manage-sidebar-group">{% trans "Management" %}</div>
+      <nav class="nav flex-column sb-dj-nav">
+        <a class="nav-link {% if '/manage/catalog/items' in request.path %}active{% endif %}" href="{% url 'manage_catalog' 'items' %}" data-tooltip="{% trans 'Items' %}">
+          <i data-lucide="package" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Items" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/catalog/categories' in request.path %}active{% endif %}" href="{% url 'manage_catalog' 'categories' %}" data-tooltip="{% trans 'Categories' %}">
+          <i data-lucide="tags" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Categories" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/catalog/locations' in request.path %}active{% endif %}" href="{% url 'manage_catalog' 'locations' %}" data-tooltip="{% trans 'Locations' %}">
+          <i data-lucide="map-pin" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Locations" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/catalog/areas' in request.path %}active{% endif %}" href="{% url 'manage_catalog' 'areas' %}" data-tooltip="{% trans 'Areas' %}">
+          <i data-lucide="map" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Areas" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/catalog/units' in request.path %}active{% endif %}" href="{% url 'manage_catalog' 'units' %}" data-tooltip="{% trans 'Units' %}">
+          <i data-lucide="ruler" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Units" %}</span>
+        </a>
+        <a class="nav-link {% if '/manage/banners' in request.path %}active{% endif %}" href="{% url 'manage_banners' %}" data-tooltip="{% trans 'Banners' %}">
+          <i data-lucide="images" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Banners" %}</span>
+        </a>
+      </nav>
+
+      <div class="sb-dj-sep" role="separator"></div>
+      <div class="manage-sidebar-group">{% trans "System" %}</div>
+      <nav class="nav flex-column sb-dj-nav">
+        <a class="nav-link {% if '/manage/users' in request.path %}active{% endif %}" href="{% url 'manage_users' %}" data-tooltip="{% trans 'Users' %}">
+          <i data-lucide="users" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Users" %}</span>
+        </a>
+        <a class="nav-link {% if request.path == '/account/' %}active{% endif %}" href="{% url 'account' %}" data-tooltip="{% trans 'Settings' %}">
+          <i data-lucide="settings" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Settings" %}</span>
+        </a>
+        <a class="nav-link" href="{% url 'home' %}" data-tooltip="{% trans 'Public site' %}">
+          <i data-lucide="external-link" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Public site" %}</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="sb-dj-footer">
+      <div class="sb-dj-lang-collapsed">
+        <form action="{% url 'set_language' %}" method="post" class="m-0">
+          {% csrf_token %}
+          <input name="next" type="hidden" value="{{ request.get_full_path }}">
+          <input name="language" type="hidden" value="{% if CURRENT_LANG == 'km' %}en{% else %}km{% endif %}">
+          <button type="submit" class="nav-link w-100 border-0 text-start"
+                  data-tooltip="{% if CURRENT_LANG == 'km' %}{% trans 'Switch to English' %}{% else %}{% trans 'Switch to Khmer' %}{% endif %}"
+                  aria-label="{% trans 'Language' %}">
+            <i data-lucide="languages" class="icon-nav" aria-hidden="true"></i>
+            <span class="sb-dj-label">{% if CURRENT_LANG == 'km' %}ខ្មែរ{% else %}English{% endif %}</span>
+          </button>
+        </form>
+      </div>
+      <form action="{% url 'set_language' %}" method="post" class="sb-dj-lang-expanded m-0" aria-label="{% trans 'Language' %}">
+        {% csrf_token %}
+        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+        <i data-lucide="languages" class="icon-btn text-muted ms-1" aria-hidden="true"></i>
+        <div class="sb-dj-lang-pills">
+          <button type="submit" name="language" value="km"
+                  class="sb-dj-lang-btn {% if CURRENT_LANG == 'km' %}active{% endif %}" lang="km">ខ្មែរ</button>
+          <button type="submit" name="language" value="en"
+                  class="sb-dj-lang-btn {% if CURRENT_LANG != 'km' %}active{% endif %}" lang="en">English</button>
+        </div>
+      </form>
+
+      <a href="{% url 'account' %}" class="sb-dj-user" title="{{ user.username }}">
+        <span class="sb-dj-avatar" aria-hidden="true">{{ user.username|slice:":2"|upper }}</span>
+        <span class="sb-dj-user-meta">
+          <strong>{{ user.username }}</strong>
+          <small>{% if user.is_superuser %}{% trans "Superuser" %}{% else %}{% trans "Moderator" %}{% endif %}</small>
+        </span>
+      </a>
+      <form method="post" action="{% url 'logout' %}" class="m-0">
+        {% csrf_token %}
+        <button type="submit" class="nav-link sb-dj-logout w-100 border-0 text-start" data-tooltip="{% trans 'Log out' %}">
+          <i data-lucide="log-out" class="icon-nav" aria-hidden="true"></i><span class="sb-dj-label">{% trans "Log out" %}</span>
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <section class="manage-content">
+    {% block manage_content %}{% endblock %}
+  </section>
+</div>
+
+<div class="sb-dj-tooltip" id="manageSidebarTooltip" role="tooltip" hidden></div>
+
+<script>
+(function () {
+  var layout = document.getElementById("manageLayout");
+  var sidebar = document.getElementById("manageSidebar");
+  var toggle = document.getElementById("manageSidebarToggle");
+  var closeBtn = document.getElementById("manageSidebarClose");
+  var backdrop = document.getElementById("manageSidebarBackdrop");
+  var tooltip = document.getElementById("manageSidebarTooltip");
+  if (!layout || !sidebar || !toggle) { return; }
+
+  var STORAGE_KEY = "btb_django_sidebar_open";
+  var mq = window.matchMedia("(max-width: 991.98px)");
+
+  function applyDesktop(open) {
+    var state = open ? "expanded" : "collapsed";
+    sidebar.dataset.state = state;
+    layout.dataset.sidebarState = state;
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function setMobile(open) {
+    sidebar.classList.toggle("is-mobile-open", open);
+    backdrop.classList.toggle("is-open", open);
+    toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  var saved = localStorage.getItem(STORAGE_KEY);
+  applyDesktop(saved === null ? true : saved === "true");
+
+  toggle.addEventListener("click", function () {
+    if (mq.matches) {
+      setMobile(!sidebar.classList.contains("is-mobile-open"));
+    } else {
+      var next = sidebar.dataset.state === "collapsed";
+      localStorage.setItem(STORAGE_KEY, String(next));
+      applyDesktop(next);
+    }
+  });
+
+  if (closeBtn) { closeBtn.addEventListener("click", function () { setMobile(false); }); }
+  if (backdrop) { backdrop.addEventListener("click", function () { setMobile(false); }); }
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") { setMobile(false); }
+  });
+
+  mq.addEventListener("change", function () {
+    if (!mq.matches) { setMobile(false); }
+  });
+
+  sidebar.querySelectorAll("[data-tooltip]").forEach(function (el) {
+    function show() {
+      if (mq.matches || sidebar.dataset.state !== "collapsed" || !tooltip) { return; }
+      var rect = el.getBoundingClientRect();
+      tooltip.textContent = el.dataset.tooltip;
+      tooltip.style.top = (rect.top + rect.height / 2) + "px";
+      tooltip.style.left = (rect.right + 10) + "px";
+      tooltip.hidden = false;
+    }
+    function hide() { if (tooltip) { tooltip.hidden = true; } }
+    el.addEventListener("mouseenter", show);
+    el.addEventListener("mouseleave", hide);
+    el.addEventListener("focus", show);
+    el.addEventListener("blur", hide);
+  });
+})();
+</script>
+{% endblock %}

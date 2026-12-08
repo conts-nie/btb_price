@@ -1,0 +1,226 @@
+from django.contrib.auth import get_user_model
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import Notification
+
+User = get_user_model()
+
+PENDING_NOTIFICATION_KINDS = (
+    Notification.Kind.SUBMISSION_PENDING,
+    Notification.Kind.SUBMISSION_FLAGGED,
+)
+
+
+def _active_moderators(exclude_user_id=None):
+    qs = User.objects.filter(is_active=True).filter(
+        Q(is_staff=True) | Q(is_superuser=True) | Q(role=User.Role.ADMIN)
+    )
+    if exclude_user_id is not None:
+        qs = qs.exclude(pk=exclude_user_id)
+    return qs
+
+
+def notify_new_submission(submission):
+    """Notify every active staff/moderator when a new pending price submission arrives."""
+    existing_recipient_ids = set(
+        Notification.objects.filter(
+            kind__in=PENDING_NOTIFICATION_KINDS,
+            metadata__submission_id=submission.pk,
+        ).values_list("recipient_id", flat=True)
+    )
+    moderators = [
+        mod for mod in _active_moderators() if mod.pk not in existing_recipient_ids
+    ]
+    if not moderators:
+        return []
+
+    is_flagged = bool(submission.is_outlier or submission.is_duplicate)
+    kind = (
+        Notification.Kind.SUBMISSION_FLAGGED
+        if is_flagged
+        else Notification.Kind.SUBMISSION_PENDING
+    )
+    item_name = submission.display_name
+    item_name_km = submission.item.name_km if submission.item_id else ""
+    location_name = submission.location.name if submission.location_id else ""
+    actor_username = submission.user.username if submission.user_id else ""
+    price_str = f"{submission.price_riel:,}៛"
+
+    if is_flagged:
+        title = "Flagged price submission"
+        message = f"{actor_username} submitted {item_name} ({price_str}) at {location_name} — needs review."
+        link_url = "/manage/review?filter=flagged"
+    else:
+        title = "New price submission"
+        message = f"{actor_username} submitted {item_name} ({price_str}) at {location_name}."
+        link_url = "/manage/review"
+
+    metadata = {
+        "submission_id": submission.pk,
+        "actor_username": actor_username,
+        "item_name": item_name,
+        "item_name_km": item_name_km,
+        "location_name": location_name,
+        "price_riel": submission.price_riel,
+        "flag_note": submission.flag_note or "",
+    }
+    records = [
+        Notification(
+            recipient=mod,
+            kind=kind,
+            title=title,
+            message=message[:300],
+            metadata=metadata,
+            link_url=link_url,
+        )
+        for mod in moderators
+    ]
+    return Notification.objects.bulk_create(records)
+
+
+def mark_submission_notifications_read(submission_id):
+    """Mark pending/flagged notifications for a submission read for all staff/moderators."""
+    return Notification.objects.filter(
+        kind__in=PENDING_NOTIFICATION_KINDS,
+        is_read=False,
+        metadata__submission_id=submission_id,
+    ).update(is_read=True, read_at=timezone.now())
+
+
+def backfill_pending_submission_notifications():
+    """Create missing notifications for currently pending PriceSubmissions (idempotent)."""
+    from prices.models import PriceSubmission
+
+    pending = (
+        PriceSubmission.objects.filter(status=PriceSubmission.Status.PENDING)
+        .select_related("item", "location", "user")
+        .order_by("created_at")
+    )
+    pending_count = 0
+    created_count = 0
+    for submission in pending:
+        pending_count += 1
+        created_count += len(notify_new_submission(submission))
+    return pending_count, created_count
+
+
+def cleanup_stale_submission_notifications():
+    """Mark read any unread pending/flagged notification whose submission is no longer pending."""
+    from prices.models import PriceSubmission
+
+    pending_ids = set(
+        PriceSubmission.objects.filter(status=PriceSubmission.Status.PENDING).values_list(
+            "id", flat=True
+        )
+    )
+    stale_ids = [
+        notif.id
+        for notif in Notification.objects.filter(
+            kind__in=PENDING_NOTIFICATION_KINDS,
+            is_read=False,
+        ).only("id", "metadata")
+        if (notif.metadata or {}).get("submission_id") not in pending_ids
+    ]
+    if not stale_ids:
+        return 0
+    return Notification.objects.filter(pk__in=stale_ids).update(
+        is_read=True, read_at=timezone.now()
+    )
+
+
+def notify_submission_reviewed(submission, reviewer, decision, reason=""):
+    """Notify the submitter when a moderator approves or rejects their submission."""
+    if not submission.user_id or (reviewer and submission.user_id == reviewer.pk):
+        return None
+
+    item_name = submission.display_name
+    item_name_km = submission.item.name_km if submission.item_id else ""
+    location_name = submission.location.name if submission.location_id else ""
+    price_str = f"{submission.price_riel:,}៛"
+
+    if decision == "approved":
+        kind = Notification.Kind.SUBMISSION_APPROVED
+        title = "Price submission approved"
+        message = f"Your price for {item_name} ({price_str}) at {location_name} was approved."
+        link_url = f"/items/{submission.item_id}" if submission.item_id else "/my-prices"
+    else:
+        kind = Notification.Kind.SUBMISSION_REJECTED
+        title = "Price submission rejected"
+        suffix = f" Reason: {reason}" if reason else ""
+        message = f"Your price for {item_name} ({price_str}) at {location_name} was rejected.{suffix}"
+        link_url = "/my-prices"
+
+    return Notification.objects.create(
+        recipient_id=submission.user_id,
+        kind=kind,
+        title=title,
+        message=message[:300],
+        metadata={
+            "submission_id": submission.pk,
+            "actor_username": reviewer.username if reviewer else "",
+            "item_name": item_name,
+            "item_name_km": item_name_km,
+            "location_name": location_name,
+            "price_riel": submission.price_riel,
+            "reason": reason or "",
+        },
+        link_url=link_url,
+    )
+
+
+def notify_new_comment(comment):
+    """Notify active moderators and the submission owner when a comment is posted."""
+    submission = comment.submission
+    item_name = submission.display_name
+    item_name_km = submission.item.name_km if submission.item_id else ""
+    actor_username = comment.user.username if comment.user_id else ""
+    preview = (comment.text or "").strip()[:120]
+
+    records = []
+    notified_ids = {comment.user_id}
+
+    for mod in _active_moderators(exclude_user_id=comment.user_id):
+        notified_ids.add(mod.pk)
+        records.append(
+            Notification(
+                recipient=mod,
+                kind=Notification.Kind.NEW_COMMENT,
+                title="New community comment",
+                message=f'{actor_username} commented on {item_name}: "{preview}"'[:300],
+                metadata={
+                    "submission_id": submission.pk,
+                    "comment_id": comment.pk,
+                    "actor_username": actor_username,
+                    "item_name": item_name,
+                    "item_name_km": item_name_km,
+                    "comment_preview": preview,
+                    "audience": "moderator",
+                },
+                link_url="/manage/comments",
+            )
+        )
+
+    if submission.user_id and submission.user_id not in notified_ids:
+        records.append(
+            Notification(
+                recipient_id=submission.user_id,
+                kind=Notification.Kind.NEW_COMMENT,
+                title="New comment on your price",
+                message=f'{actor_username} commented on {item_name}: "{preview}"'[:300],
+                metadata={
+                    "submission_id": submission.pk,
+                    "comment_id": comment.pk,
+                    "actor_username": actor_username,
+                    "item_name": item_name,
+                    "item_name_km": item_name_km,
+                    "comment_preview": preview,
+                    "audience": "owner",
+                },
+                link_url=f"/items/{submission.item_id}" if submission.item_id else "/my-prices",
+            )
+        )
+
+    if not records:
+        return []
+    return Notification.objects.bulk_create(records)

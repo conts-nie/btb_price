@@ -1,0 +1,87 @@
+{% extends "web/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Log in" %} · Battambang Price Guide{% endblock %}
+
+{% block extra_head %}
+<link href="{% static 'web/css/auth_extra.css' %}" rel="stylesheet">
+<style>
+  .site-footer { display: none; }
+  .au-wrap .au-form { display: flex; flex-direction: column; justify-content: center; }
+  .au-pass { position: relative; }
+  .au-pass .form-control { padding-right: 2.8rem; }
+  .au-pass button {
+    position: absolute; right: 0.4rem; top: 50%; transform: translateY(-50%);
+    border: 0; background: none; color: #777; padding: 0.3rem 0.5rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="au-page">
+  <div class="au-wrap">
+
+    <aside class="au-side">
+      <h1>{% trans "Welcome back" %}</h1>
+      <p>{% trans "Log in to submit prices and see your reports." %}</p>
+      <ul class="au-points">
+        <li><i data-lucide="smartphone" aria-hidden="true"></i><span>{% trans "Log in with the phone number you registered with" %}</span></li>
+        <li><i data-lucide="receipt" aria-hidden="true"></i><span>{% trans "Submit prices and follow their review" %}</span></li>
+        <li><i data-lucide="badge-check" aria-hidden="true"></i><span>{% trans "Every price is checked by a moderator" %}</span></li>
+      </ul>
+    </aside>
+
+    <div class="au-form">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2" role="alert">
+            {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+          </div>
+        {% endif %}
+
+        <div class="au-field mb-3">
+          <label class="au-label" for="{{ form.username.id_for_label }}">{% trans "Phone number" %}</label>
+          {{ form.username }}
+          <div class="au-hint">{% trans "The number you registered with, for example 012 345 678." %}</div>
+          {% for error in form.username.errors %}<div class="au-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <div class="au-field mb-3">
+          <label class="au-label" for="{{ form.password.id_for_label }}">{% trans "Password" %}</label>
+          <div class="au-pass">
+            {{ form.password }}
+            <button type="button" id="togglePassword" aria-label="{% trans 'Show password' %}">
+              <i data-lucide="eye" class="icon-btn" aria-hidden="true"></i>
+            </button>
+          </div>
+          {% for error in form.password.errors %}<div class="au-error">{{ error }}</div>{% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-brand btn-lg w-100">{% trans "Log in" %}</button>
+        <div class="au-foot">{% trans "New here?" %} <a href="{% url 'register' %}">{% trans "Create an account" %}</a></div>
+      </form>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var password = document.getElementById("id_password");
+  var toggle = document.getElementById("togglePassword");
+  if (!password || !toggle) { return; }
+  toggle.addEventListener("click", function () {
+    var show = password.type === "password";
+    password.type = show ? "text" : "password";
+    toggle.innerHTML = '<i data-lucide="' + (show ? "eye-off" : "eye") + '" class="icon-btn" aria-hidden="true"></i>';
+    if (window.lucide) { window.lucide.createIcons({ attrs: { "stroke-width": 2 } }); }
+    toggle.setAttribute("aria-label", show ? "{% trans 'Hide password' %}" : "{% trans 'Show password' %}");
+  });
+})();
+</script>
+{% endblock %}

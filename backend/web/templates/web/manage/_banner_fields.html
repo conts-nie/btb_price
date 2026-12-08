@@ -1,0 +1,8 @@
+{% include "web/manage/_modal_field.html" with field=form.title %}
+{% include "web/manage/_modal_field.html" with field=form.subtitle %}
+{% include "web/manage/_modal_field.html" with field=form.image hint="A wide photo works best, about 1600 x 600 px. JPG, PNG or WebP, up to 5 MB." %}
+{% include "web/manage/_modal_field.html" with field=form.link_url hint="Use /browse/ for a page on this site, or a full https:// link." %}
+{% include "web/manage/_modal_field.html" with field=form.button_text hint="Shown only when a link is set. Default: Learn more." %}
+<div class="modal-check mt-3">
+  {% include "web/manage/_modal_field.html" with field=form.is_active %}
+</div>

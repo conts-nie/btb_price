@@ -1,0 +1,157 @@
+{% load static i18n %}
+{% get_current_language as CURRENT_LANG %}
+<!doctype html>
+<html lang="{{ CURRENT_LANG|default:'km' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Battambang Price Guide{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="{% static 'web/css/site.css' %}" rel="stylesheet">
+  <link href="{% static 'web/css/home_extra.css' %}" rel="stylesheet">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="d-flex flex-column min-vh-100">
+
+  <header class="site-header sticky-top">
+    <nav class="navbar navbar-expand-lg">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'home' %}">
+          <span class="logo-mark" aria-hidden="true">៛</span>
+          <span class="logo-text"><strong>BTB Price Guide</strong><small>{% trans "Battambang" %}</small></span>
+        </a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse"
+                data-bs-target="#mainNav" aria-controls="mainNav"
+                aria-expanded="false" aria-label="{% trans 'Toggle navigation' %}">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNav">
+          <form class="header-search mx-lg-auto my-3 my-lg-0" action="{% url 'browse' %}" method="get" role="search">
+            <i data-lucide="search" class="search-icon icon-nav" aria-hidden="true"></i>
+            <input type="search" name="search" class="form-control"
+                   placeholder="{% trans 'Search prices' %}" aria-label="{% trans 'Search prices' %}"
+                   value="{{ request.GET.search }}">
+          </form>
+
+          <div class="d-flex align-items-center gap-3">
+            <form action="{% url 'set_language' %}" method="post" class="lang-switch-form m-0" aria-label="{% trans 'Language' %}">
+              {% csrf_token %}
+              <input name="next" type="hidden" value="{{ request.get_full_path }}">
+              <i data-lucide="languages" class="lang-icon" aria-hidden="true"></i>
+              <button type="submit" name="language" value="km"
+                      class="lang-switch-btn {% if CURRENT_LANG == 'km' %}active{% endif %}"
+                      lang="km">ខ្មែរ</button>
+              <button type="submit" name="language" value="en"
+                      class="lang-switch-btn {% if CURRENT_LANG != 'km' %}active{% endif %}"
+                      lang="en">English</button>
+            </form>
+            {% if user.is_authenticated %}
+              {% if user.is_staff or user.is_superuser or user.role == "admin" %}
+                <a class="btn btn-ghost btn-sm position-relative d-inline-flex align-items-center gap-1"
+                   href="{% url 'manage_dashboard' %}">
+                  <i data-lucide="shield" class="icon-btn" aria-hidden="true"></i>
+                  <span>{% trans "Manage" %}</span>
+                  {% if pending_submissions_count %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                      {% if pending_submissions_count > 99 %}99+{% else %}{{ pending_submissions_count }}{% endif %}
+                      <span class="visually-hidden">{% trans "pending submissions" %}</span>
+                    </span>
+                  {% endif %}
+                </a>
+              {% endif %}
+              <div class="dropdown">
+                <button class="btn btn-ghost btn-sm dropdown-toggle" type="button"
+                        data-bs-toggle="dropdown" aria-expanded="false">
+                  <i data-lucide="circle-user" class="icon-nav me-1" aria-hidden="true"></i>{{ user.username }}
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                  <li><a class="dropdown-item" href="{% url 'submit_price' %}">{% trans "Submit a price" %}</a></li>
+                  <li><a class="dropdown-item" href="{% url 'my_submissions' %}">{% trans "My submissions" %}</a></li>
+                  <li><a class="dropdown-item" href="{% url 'account' %}">{% trans "Account" %}</a></li>
+                  {% if user.is_superuser or user.role == "admin" %}
+                    <li><hr class="dropdown-divider"></li>
+                    <li><a class="dropdown-item" href="{% url 'manage_dashboard' %}">{% trans "Admin dashboard" %}</a></li>
+                    <li><a class="dropdown-item" href="/admin/prices/pricesubmission/?status__exact=pending">{% trans "Review queue (Django admin)" %}</a></li>
+                  {% endif %}
+                  <li><hr class="dropdown-divider"></li>
+                  <li>
+                    <form method="post" action="{% url 'logout' %}">
+                      {% csrf_token %}
+                      <button class="dropdown-item" type="submit">{% trans "Log out" %}</button>
+                    </form>
+                  </li>
+                </ul>
+              </div>
+            {% else %}
+              <a class="nav-login" href="{% url 'login' %}">{% trans "Login" %}</a>
+              <a class="btn btn-brand" href="{% url 'register' %}">{% trans "Register" %}</a>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  {% if messages %}
+    <div class="container pt-3">
+      {% for message in messages %}
+        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show mb-0" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="{% trans 'Close' %}"></button>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <main class="container py-4 flex-grow-1">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer mt-5">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-12 col-md-5">
+          <div class="footer-brand">Battambang <span>Price Guide</span></div>
+          <p class="footer-text">{% trans "Real local prices for Battambang City, reported by the community and checked by moderators." %}</p>
+        </div>
+        <div class="col-6 col-md-3">
+          <h2 class="footer-title">{% trans "Explore" %}</h2>
+          <ul class="footer-links">
+            <li><a href="{% url 'browse' %}">{% trans "Browse prices" %}</a></li>
+            <li><a href="{% url 'submit_price' %}">{% trans "Submit a price" %}</a></li>
+          </ul>
+        </div>
+        <div class="col-6 col-md-4">
+          <h2 class="footer-title">{% trans "Account" %}</h2>
+          <ul class="footer-links">
+            {% if user.is_authenticated %}
+              <li><a href="{% url 'my_submissions' %}">{% trans "My submissions" %}</a></li>
+              <li><a href="{% url 'account' %}">{% trans "Account" %}</a></li>
+            {% else %}
+              <li><a href="{% url 'login' %}">{% trans "Log in" %}</a></li>
+              <li><a href="{% url 'register' %}">{% trans "Register" %}</a></li>
+            {% endif %}
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>&copy; {% now "Y" %} Battambang Price Guide</span>
+        <span>{% trans "Prices are reported by users and checked by moderators. Use them as a guide, not a guarantee." %}</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  {% block extra_js %}{% endblock %}
+  <script>
+    if (window.lucide) {
+      window.lucide.createIcons({ attrs: { "stroke-width": 2 } });
+    }
+  </script>
+</body>
+</html>

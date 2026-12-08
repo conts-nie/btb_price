@@ -1,0 +1,69 @@
+{% extends "web/base.html" %}
+{% load humanize i18n %}
+
+{% block title %}{% trans "My submissions" %} · Battambang Price Guide{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 fw-bold mb-0">{% trans "My submissions" %}</h1>
+  <a class="btn btn-brand" href="{% url 'submit_price' %}">{% trans "Submit a price" %}</a>
+</div>
+
+<ul class="nav nav-pills status-tabs mb-3">
+  {% for tab in tabs %}
+    <li class="nav-item">
+      <a class="nav-link {% if tab.value == status %}active{% endif %}"
+         href="{% url 'my_submissions' %}{% if tab.value %}?status={{ tab.value }}{% endif %}">
+        {{ tab.label }} <span class="badge text-bg-light">{{ tab.count }}</span>
+      </a>
+    </li>
+  {% endfor %}
+</ul>
+
+{% for row in rows %}
+  <div class="panel mb-3">
+    <div class="d-flex justify-content-between align-items-start gap-2">
+      <div>
+        <div class="fw-bold">
+          {{ row.display_name }}
+          {% if not row.item_id %}<span class="badge badge-soft ms-1">{% trans "New item suggestion" %}</span>{% endif %}
+        </div>
+        <div class="text-muted small">
+          {{ row.location.name }}
+          {% if not row.location.is_approved %}<span class="badge badge-soft ms-1">{% trans "New place" %}</span>{% endif %}
+          · {{ row.price_date|date:"j M Y" }}
+        </div>
+      </div>
+      <span class="status-badge status-{{ row.status }}">{{ row.get_status_display }}</span>
+    </div>
+    <div class="price-range mt-2">{{ row.price_riel|intcomma }}៛</div>
+    {% if row.photo_count %}
+      <div class="small text-muted"><i data-lucide="image" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Photo attached" %}</div>
+    {% endif %}
+    {% if row.status == "rejected" and row.review_reason %}
+      <div class="alert alert-danger py-2 mt-2 mb-0 small">
+        <strong>{% trans "Why it was rejected:" %}</strong> {{ row.review_reason }}
+      </div>
+    {% elif row.status == "pending" %}
+      <div class="small text-muted mt-1">{% trans "Waiting for a moderator to check it." %}</div>
+    {% endif %}
+  </div>
+{% empty %}
+  <div class="panel text-center text-muted">
+    {% if status %}{% trans "Nothing here yet." %}{% else %}{% trans "You haven't sent any prices yet." %}{% endif %}
+    <a href="{% url 'submit_price' %}">{% trans "Submit your first price" %}</a>.
+  </div>
+{% endfor %}
+
+{% if page.has_other_pages %}
+  <nav class="d-flex justify-content-center align-items-center gap-3 mt-4" aria-label="{% trans 'Pages' %}">
+    {% if page.has_previous %}
+      <a class="btn btn-ghost btn-sm" href="?{% if status %}status={{ status }}&{% endif %}page={{ page.previous_page_number }}">{% trans "Previous" %}</a>
+    {% endif %}
+    <span class="small text-muted">{% blocktrans with num=page.number total=page.paginator.num_pages %}Page {{ num }} of {{ total }}{% endblocktrans %}</span>
+    {% if page.has_next %}
+      <a class="btn btn-ghost btn-sm" href="?{% if status %}status={{ status }}&{% endif %}page={{ page.next_page_number }}">{% trans "Next" %}</a>
+    {% endif %}
+  </nav>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,260 @@
+{% extends "web/base.html" %}
+{% load static i18n %}
+
+{% block title %}{% trans "Verify your phone" %} · Battambang Price Guide{% endblock %}
+
+{% block extra_head %}
+<link href="{% static 'web/css/auth_extra.css' %}" rel="stylesheet">
+<link href="{% static 'web/css/verify_extra.css' %}" rel="stylesheet">
+<style>.site-footer { display: none; }</style>
+{% endblock %}
+
+{% block content %}
+<div class="vp-page">
+  <div class="au-wrap">
+
+    <aside class="au-side">
+      <h1>{% trans "Verify your phone number" %}</h1>
+      <p>{% trans "This keeps fake accounts out. Your number is never shown to other people." %}</p>
+
+      <ol class="vp-steps" id="vpSteps">
+        <li class="vp-step {% if verification %}is-done{% else %}is-current{% endif %}" data-step="1">
+          <span class="vp-dot">{% if verification %}<i data-lucide="check" class="icon-btn" aria-hidden="true"></i>{% else %}1{% endif %}</span>
+          <span class="vp-step-label">{% trans "Your phone number" %}</span>
+        </li>
+        <li class="vp-step {% if verification %}is-current{% endif %}" data-step="2">
+          <span class="vp-dot">2</span>
+          <span class="vp-step-label">{% trans "Open Telegram" %}</span>
+        </li>
+        <li class="vp-step" data-step="3">
+          <span class="vp-dot">3</span>
+          <span class="vp-step-label">{% trans "Enter your code" %}</span>
+        </li>
+      </ol>
+
+      {% if dev_mode %}
+        <div class="vp-test">
+          <strong><i data-lucide="wrench" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Test mode" %}</strong>
+          <span>{% trans "Any valid-looking number works. This only works on your own computer." %}</span>
+        </div>
+      {% endif %}
+    </aside>
+
+    <div class="au-form vp-form">
+
+      {% if not bot_ready %}
+        <div class="alert alert-warning py-2" role="alert">
+          {% trans "Telegram verification is not set up on this server yet." %}
+        </div>
+      {% endif %}
+
+      {% if not verification %}
+
+        <h2 class="vp-title">{% trans "Enter your phone number" %}</h2>
+        <p class="vp-sub">{% trans "We send a 6-digit code to the Telegram account that uses this number." %}</p>
+
+        {% if phone_form.non_field_errors %}
+          <div class="alert alert-danger py-2" role="alert">
+            {% for error in phone_form.non_field_errors %}{{ error }}{% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="start">
+          {% include "web/_auth_field.html" with field=phone_form.phone %}
+          <button class="btn btn-brand btn-lg w-100 mt-2" type="submit">{% trans "Get my code" %}</button>
+        </form>
+
+      {% else %}
+
+        <div class="vp-phone">
+          <i data-lucide="smartphone" class="icon-nav" aria-hidden="true"></i>
+          <span>{% trans "Code for" %} <strong>{{ user.phone }}</strong></span>
+        </div>
+
+        <details class="vp-change" {% if phone_form.errors %}open{% endif %}>
+          <summary>{% trans "Use a different number" %}</summary>
+          {% if phone_form.non_field_errors %}
+            <div class="alert alert-danger py-2 mt-2" role="alert">
+              {% for error in phone_form.non_field_errors %}{{ error }}{% endfor %}
+            </div>
+          {% endif %}
+          <form method="post" novalidate class="mt-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="start">
+            {% include "web/_auth_field.html" with field=phone_form.phone %}
+            <button class="btn btn-ghost btn-sm" type="submit">{% trans "Get a new code" %}</button>
+          </form>
+        </details>
+
+        <div class="vp-block">
+          <div class="vp-block-title">{% trans "Open Telegram" %}</div>
+          <p>
+            {% if dev_mode %}
+              {% trans "Tap the button and press Start. The bot sends you your code." %}
+            {% else %}
+              {% trans "Tap the button, press Start, then tap Share my phone number. The bot sends you your code." %}
+            {% endif %}
+          </p>
+          {% if bot_link %}
+            <a class="btn btn-brand" id="openTelegram" href="{{ bot_link }}" target="_blank" rel="noopener">
+              <i data-lucide="send" class="icon-btn me-1" aria-hidden="true"></i>{% trans "Open Telegram" %}
+            </a>
+          {% endif %}
+        </div>
+
+        <form method="post" novalidate id="codeForm" class="vp-block">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="code">
+          <div class="vp-block-title">{% trans "Enter your 6-digit code" %}</div>
+          <div class="vp-otp" id="otp" data-length="6"></div>
+          <noscript>
+            <input name="code" class="form-control form-control-lg" inputmode="numeric"
+                   autocomplete="one-time-code" maxlength="6" placeholder="123456">
+          </noscript>
+          {% if code_error %}<div class="au-error mt-2">{{ code_error }}</div>{% endif %}
+          <div class="vp-timer">
+            <span id="vpCountdown" data-expires="{{ verification.expires_at|date:'U' }}">{% blocktrans with minutes=ttl %}The code works for {{ minutes }} minutes.{% endblocktrans %}</span>
+          </div>
+          <button class="btn btn-brand btn-lg w-100 mt-2" id="verifyBtn" type="submit">{% trans "Verify" %}</button>
+        </form>
+
+        <form method="post" class="vp-resend">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="start">
+          <input type="hidden" name="phone" value="{{ user.phone }}">
+          {% trans "Did not get a code?" %} <button type="submit" class="btn btn-link btn-sm p-0 align-baseline">{% trans "Send a new code" %}</button>
+        </form>
+
+      {% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+  var holder = document.getElementById("otp");
+  if (!holder) { return; }
+
+  var LEN = parseInt(holder.dataset.length, 10) || 6;
+  var form = document.getElementById("codeForm");
+  var button = document.getElementById("verifyBtn");
+  var counter = document.getElementById("vpCountdown");
+  var opener = document.getElementById("openTelegram");
+  var steps = document.querySelectorAll(".vp-step");
+  var expires = counter ? parseInt(counter.dataset.expires, 10) : 0;
+  var expired = false;
+  var timer = null;
+  var boxes = [];
+
+  var hidden = document.createElement("input");
+  hidden.type = "hidden";
+  hidden.name = "code";
+  form.appendChild(hidden);
+
+  function digitsOf(text) {
+    var ascii = (text || "").replace(/[\u17E0-\u17E9]/g, function (c) {
+      return String(c.charCodeAt(0) - 0x17E0);
+    });
+    return ascii.replace(/\D/g, "");
+  }
+
+  function collect() {
+    var value = boxes.map(function (box) { return box.value; }).join("");
+    hidden.value = value;
+    button.disabled = expired || value.length < LEN;
+  }
+
+  function fill(start, text) {
+    var digits = digitsOf(text);
+    for (var k = 0; k < digits.length && start + k < LEN; k++) {
+      boxes[start + k].value = digits.charAt(k);
+    }
+    var next = Math.min(start + digits.length, LEN - 1);
+    boxes[next].focus();
+    collect();
+  }
+
+  function setStep(number) {
+    Array.prototype.forEach.call(steps, function (item) {
+      var step = parseInt(item.dataset.step, 10);
+      item.classList.toggle("is-done", step < number);
+      item.classList.toggle("is-current", step === number);
+      item.querySelector(".vp-dot").innerHTML =
+        step < number ? '<i data-lucide="check" class="icon-btn" aria-hidden="true"></i>' : String(step);
+    });
+    if (window.lucide) { window.lucide.createIcons({ attrs: { "stroke-width": 2 } }); }
+  }
+
+  for (var i = 0; i < LEN; i++) {
+    (function (index) {
+      var box = document.createElement("input");
+      box.type = "text";
+      box.className = "vp-box";
+      box.setAttribute("inputmode", "numeric");
+      box.setAttribute("aria-label", "{% trans 'Digit' %} " + (index + 1));
+      if (index === 0) { box.setAttribute("autocomplete", "one-time-code"); }
+
+      box.addEventListener("focus", function () { box.select(); setStep(3); });
+      box.addEventListener("input", function () {
+        var digits = digitsOf(box.value);
+        box.value = "";
+        if (digits) { fill(index, digits); } else { collect(); }
+      });
+      box.addEventListener("keydown", function (event) {
+        if (event.key === "Backspace" && !box.value && index > 0) {
+          boxes[index - 1].value = "";
+          boxes[index - 1].focus();
+          collect();
+        } else if (event.key === "ArrowLeft" && index > 0) {
+          boxes[index - 1].focus();
+        } else if (event.key === "ArrowRight" && index < LEN - 1) {
+          boxes[index + 1].focus();
+        }
+      });
+      box.addEventListener("paste", function (event) {
+        event.preventDefault();
+        var data = event.clipboardData || window.clipboardData;
+        var digits = digitsOf(data ? data.getData("text") : "");
+        if (digits) { fill(digits.length >= LEN ? 0 : index, digits); }
+      });
+
+      boxes.push(box);
+      holder.appendChild(box);
+    })(i);
+  }
+
+  form.addEventListener("submit", function (event) {
+    if (hidden.value.length < LEN || expired) { event.preventDefault(); }
+  });
+
+  if (opener) {
+    opener.addEventListener("click", function () { setStep(3); });
+  }
+
+  function tick() {
+    if (!counter || !expires) { return; }
+    var left = expires - Math.floor(Date.now() / 1000);
+    if (left <= 0) {
+      expired = true;
+      counter.textContent = "{% trans 'This code has expired. Send a new code.' %}";
+      counter.classList.add("is-expired");
+      collect();
+      if (timer) { clearInterval(timer); }
+      return;
+    }
+    var minutes = Math.floor(left / 60);
+    var seconds = left % 60;
+    counter.textContent = "{% trans 'Code expires in' %} " + minutes + ":" + (seconds < 10 ? "0" : "") + seconds;
+  }
+
+  timer = setInterval(tick, 1000);
+  tick();
+  collect();
+})();
+</script>
+{% endblock %}
