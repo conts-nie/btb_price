@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
 import { extractApiError } from "../../api/client";
@@ -9,6 +9,7 @@ import {
   updateCatalogResource,
 } from "../../api/manage";
 import { ErrorAlert, LoadingState } from "../../components/Feedback";
+import { LocationPickerMap } from "../../components/LocationPickerMap";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -137,11 +138,20 @@ export function ManageCatalogPage() {
     setError("");
     setForm({
       ...row,
-      latitude: row.latitude ?? "",
-      longitude: row.longitude ?? "",
+      latitude: row.latitude != null ? String(row.latitude) : "",
+      longitude: row.longitude != null ? String(row.longitude) : "",
     });
     setModalOpen(true);
   };
+
+  const handleMapLocationChange = useCallback(({ latitude, longitude, address }) => {
+    setForm((prev) => ({
+      ...prev,
+      latitude,
+      longitude,
+      address: address ? address.slice(0, 255) : prev.address || "",
+    }));
+  }, []);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -153,6 +163,7 @@ export function ManageCatalogPage() {
       if (tab === "locations") {
         payload.latitude = payload.latitude === "" ? null : payload.latitude;
         payload.longitude = payload.longitude === "" ? null : payload.longitude;
+        payload.address = (payload.address || "").trim().slice(0, 255);
       }
       if (editing) {
         await updateCatalogResource(tab, editing.id, payload);
@@ -372,7 +383,7 @@ export function ManageCatalogPage() {
       )}
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent>
+        <DialogContent className={tab === "locations" ? "max-w-2xl" : ""}>
           <DialogHeader>
             <DialogTitle>
               {editing
@@ -380,6 +391,8 @@ export function ManageCatalogPage() {
                 : t("manage.catalog.addResource", { resource: singularLabel })}
             </DialogTitle>
           </DialogHeader>
+
+          {error && <ErrorAlert message={error} />}
 
           <form onSubmit={handleSave} className="space-y-4">
             {(tab === "items" || tab === "categories" || tab === "units") && (
@@ -494,29 +507,19 @@ export function ManageCatalogPage() {
                   <Label>{t("manage.catalog.address")}</Label>
                   <Input
                     value={form.address || ""}
+                    maxLength={255}
                     onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
                   />
                 </div>
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label>{t("manage.catalog.latitude")}</Label>
-                    <Input
-                      type="number"
-                      step="0.000001"
-                      value={form.latitude ?? ""}
-                      onChange={(e) => setForm((p) => ({ ...p, latitude: e.target.value }))}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>{t("manage.catalog.longitude")}</Label>
-                    <Input
-                      type="number"
-                      step="0.000001"
-                      value={form.longitude ?? ""}
-                      onChange={(e) => setForm((p) => ({ ...p, longitude: e.target.value }))}
-                    />
-                  </div>
-                </div>
+                <LocationPickerMap
+                  key={editing ? `loc-${editing.id}` : "loc-new"}
+                  latitude={form.latitude ?? ""}
+                  longitude={form.longitude ?? ""}
+                  address={form.address || ""}
+                  onChange={handleMapLocationChange}
+                  required={false}
+                  mapClassName="h-[250px] sm:h-[300px]"
+                />
                 <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                   <input
                     type="checkbox"

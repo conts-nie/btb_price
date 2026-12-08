@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, Pencil, Save, X, XCircle } from "lucide-react";
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, ExternalLink, MapPin, Pencil, Save, X, XCircle } from "lucide-react";
 import { getCategories, getUnits } from "../../api/catalog";
 import { extractApiError } from "../../api/client";
 import {
@@ -12,6 +12,7 @@ import {
   rejectSubmission,
 } from "../../api/manage";
 import { EmptyState, ErrorAlert, LoadingState } from "../../components/Feedback";
+import { LocationPreviewMap } from "../../components/LocationPickerMap";
 import { StatusBadge } from "../../components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,8 @@ import { formatDate, formatRiel, formatUsdApprox } from "../../utils/format";
 export function ManageReviewQueuePage() {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const buildPinMapUrl = (lat, lng) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lng}`)}`;
   const status = searchParams.get("status") || "pending";
   const filter = searchParams.get("filter") || "all";
   const page = Number(searchParams.get("page") || "1") || 1;
@@ -282,6 +285,33 @@ export function ManageReviewQueuePage() {
                         <strong className="font-semibold text-foreground">{row.submitted_by}</strong>
                         {row.category_name && ` · ${row.category_name}`}
                       </p>
+
+                      {row.location_latitude != null && row.location_longitude != null && (
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin size={13} strokeWidth={2} className="shrink-0 text-amber-600" aria-hidden="true" />
+                            <span className="font-mono tabular-nums">
+                              {row.location_latitude}, {row.location_longitude}
+                            </span>
+                          </span>
+                          {row.location_address && (
+                            <span className="truncate max-w-md" title={row.location_address}>
+                              · {row.location_address}
+                            </span>
+                          )}
+                          {row.status !== "pending" && (
+                            <a
+                              href={buildPinMapUrl(row.location_latitude, row.location_longitude)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-foreground underline underline-offset-4 hover:text-amber-700"
+                            >
+                              <ExternalLink size={12} strokeWidth={2} />
+                              {t("manage.review.viewOnMap")}
+                            </a>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {row.photos?.length > 0 && (
@@ -362,6 +392,19 @@ export function ManageReviewQueuePage() {
                           >
                             <Pencil size={16} strokeWidth={2} /> {t("manage.review.editLinkItem")}
                           </Button>
+
+                          {row.location_latitude != null && row.location_longitude != null && (
+                            <Button asChild variant="outline" size="sm">
+                              <a
+                                href={buildPinMapUrl(row.location_latitude, row.location_longitude)}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <MapPin size={15} strokeWidth={2} />
+                                {t("manage.review.viewOnMap")}
+                              </a>
+                            </Button>
+                          )}
 
                           <Button
                             type="button"
@@ -537,6 +580,75 @@ export function ManageReviewQueuePage() {
                     required
                   />
                 </div>
+              </div>
+
+              <div className="rounded-lg border border-border bg-muted/40 p-3.5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
+                      <MapPin size={15} strokeWidth={2} className="shrink-0 text-amber-600" aria-hidden="true" />
+                      <span>{t("manage.review.locationSectionTitle")}:</span>
+                      <span className="truncate">{editingRow.location_name}</span>
+                      {editingRow.location_area_name && (
+                        <span className="text-xs font-normal text-muted-foreground">
+                          ({editingRow.location_area_name})
+                        </span>
+                      )}
+                      {!editingRow.location_approved && (
+                        <Badge variant="info">{t("manage.review.newPlace")}</Badge>
+                      )}
+                    </div>
+                    {editingRow.location_address && (
+                      <p className="text-xs text-muted-foreground break-words">
+                        {editingRow.location_address}
+                      </p>
+                    )}
+                    {editingRow.location_latitude != null && editingRow.location_longitude != null ? (
+                      <p className="font-mono text-xs tabular-nums text-muted-foreground">
+                        {editingRow.location_latitude}, {editingRow.location_longitude}
+                      </p>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {t("manage.review.noCoordinatesRecorded")}
+                      </p>
+                    )}
+                  </div>
+
+                  {editingRow.location_latitude != null && editingRow.location_longitude != null && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button asChild variant="outline" size="sm">
+                        <a
+                          href={buildPinMapUrl(
+                            editingRow.location_latitude,
+                            editingRow.location_longitude
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <MapPin size={14} strokeWidth={2} />
+                          {t("manage.review.viewOnMap")}
+                        </a>
+                      </Button>
+                      <Button asChild variant="outline" size="sm">
+                        <a
+                          href={`https://www.openstreetmap.org/?mlat=${editingRow.location_latitude}&mlon=${editingRow.location_longitude}#map=17/${editingRow.location_latitude}/${editingRow.location_longitude}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <ExternalLink size={14} strokeWidth={2} />
+                          {t("manage.review.viewOnOsm")}
+                        </a>
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {editingRow.location_latitude != null && editingRow.location_longitude != null && (
+                  <LocationPreviewMap
+                    latitude={editingRow.location_latitude}
+                    longitude={editingRow.location_longitude}
+                  />
+                )}
               </div>
 
               <DialogFooter>

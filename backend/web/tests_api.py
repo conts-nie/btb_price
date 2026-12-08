@@ -193,8 +193,28 @@ class Phase3ApiTests(APITestCase):
         )
         self.assertEqual(PriceComment.objects.count(), 0)
 
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
     def test_submit_with_map_pin_and_moderator_inline_item_creation(self):
         self.client.force_authenticate(self.user)
+
+        # Adding a new place without selecting a map location is rejected
+        missing_pin = self.client.post(
+            "/api/prices/submit/",
+            {
+                "category": self.food.id,
+                "suggested_name": "Kuy teav",
+                "new_place_area": self.area.id,
+                "new_place_name": "No Pin Shop",
+                "price": "8000",
+                "currency": "KHR",
+                "price_date": timezone.localdate().isoformat(),
+            },
+            format="json",
+        )
+        self.assertEqual(missing_pin.status_code, 400)
+        self.assertIn("new_place_latitude", missing_pin.data)
+
+        # Submitting with map pin, address, and photo (without photo_type) succeeds
         res = self.client.post(
             "/api/prices/submit/",
             {
@@ -202,24 +222,38 @@ class Phase3ApiTests(APITestCase):
                 "suggested_name": "Kuy teav",
                 "new_place_area": self.area.id,
                 "new_place_name": "Corner Noodle Shop",
-                "new_place_latitude": "13.095123",
-                "new_place_longitude": "103.202456",
+                "new_place_address": "Street 1, Phnom Penh, Cambodia",
+                "new_place_latitude": "11.556400",
+                "new_place_longitude": "104.928200",
                 "price": "8000",
                 "currency": "KHR",
                 "price_date": timezone.localdate().isoformat(),
+                "photo": make_test_image("proof.png"),
             },
-            format="json",
+            format="multipart",
         )
         self.assertEqual(res.status_code, 201)
         sub_id = res.data["id"]
+        sub = PriceSubmission.objects.get(pk=sub_id)
+        self.assertEqual(sub.photos.count(), 1)
+        self.assertEqual(sub.photos.first().photo_type, "receipt")
+
         loc = Location.objects.get(name="Corner Noodle Shop")
-        self.assertEqual(loc.latitude, Decimal("13.095123"))
+        self.assertEqual(loc.latitude, Decimal("11.556400"))
+        self.assertEqual(loc.longitude, Decimal("104.928200"))
+        self.assertEqual(loc.address, "Street 1, Phnom Penh, Cambodia")
         self.assertFalse(loc.is_approved)
 
-        # Moderator sees it in item and place queue filters, creates item inline, approves
+        # Moderator sees it in item and place queue filters with coordinates, creates item inline, approves
         self.client.force_authenticate(self.moderator)
         self.assertEqual(self.client.get("/api/prices/queue/?filter=item").data["count"], 1)
-        self.assertEqual(self.client.get("/api/prices/queue/?filter=place").data["count"], 1)
+        place_queue = self.client.get("/api/prices/queue/?filter=place").data
+        self.assertEqual(place_queue["count"], 1)
+        self.assertEqual(place_queue["results"][0]["location_latitude"], "11.556400")
+        self.assertEqual(place_queue["results"][0]["location_longitude"], "104.928200")
+        self.assertEqual(place_queue["results"][0]["location_address"], "Street 1, Phnom Penh, Cambodia")
+        self.assertEqual(place_queue["results"][0]["location_area_name"], self.area.name)
+        self.assertIn("11.556400,104.928200", place_queue["results"][0]["directions_url"])
 
         patched = self.client.patch(
             f"/api/prices/{sub_id}/edit/",
@@ -233,6 +267,22 @@ class Phase3ApiTests(APITestCase):
         self.assertEqual(patched.status_code, 200)
         self.assertIsNotNone(patched.data["item"])
         self.assertTrue(Item.objects.filter(name_en="Kuy teav").exists())
+
+        approved = self.client.post(f"/api/prices/{sub_id}/approve/")
+        self.assertEqual(approved.status_code, 200)
+        loc.refresh_from_db()
+        self.assertTrue(loc.is_approved)
+        self.assertEqual(loc.latitude, Decimal("11.556400"))
+        self.assertEqual(loc.longitude, Decimal("104.928200"))
+        self.assertEqual(loc.address, "Street 1, Phnom Penh, Cambodia")
+
+        # Coordinates remain available in public locations endpoint after approval
+        self.client.force_authenticate(None)
+        locs = self.client.get("/api/catalog/locations/").data
+        approved_loc = next(l for l in locs if l["name"] == "Corner Noodle Shop")
+        self.assertEqual(approved_loc["latitude"], "11.556400")
+        self.assertEqual(approved_loc["longitude"], "104.928200")
+        self.assertEqual(approved_loc["address"], "Street 1, Phnom Penh, Cambodia")
 
     @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
     def test_home_banners_and_moderator_endpoints(self):

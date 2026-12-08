@@ -78,21 +78,34 @@ def clean_place(location, area, new_name):
     return None, area, new_name, errors
 
 
-def find_or_create_place(area, name, latitude=None, longitude=None):
+def find_or_create_place(area, name, latitude=None, longitude=None, address=""):
     """Reuses a place with the same name in the same area, otherwise adds it as not approved.
 
-    A map pin is saved with a new place. An existing place only gets the pin if it has none yet.
+    A map pin and optional address are saved with a new place.
+    An existing place only gets the pin/address if it has none yet.
     """
+    address = clean_text(address)[:255]
     existing = Location.objects.filter(area=area, name__iexact=name).first()
     if existing:
+        update_fields = []
         has_pin = existing.latitude is not None and existing.longitude is not None
         if not has_pin and latitude is not None and longitude is not None:
             existing.latitude = latitude
             existing.longitude = longitude
-            existing.save(update_fields=["latitude", "longitude"])
+            update_fields.extend(["latitude", "longitude"])
+        if not existing.address and address:
+            existing.address = address
+            update_fields.append("address")
+        if update_fields:
+            existing.save(update_fields=update_fields)
         return existing
     return Location.objects.create(
-        area=area, name=name, latitude=latitude, longitude=longitude, is_approved=False
+        area=area,
+        name=name,
+        address=address,
+        latitude=latitude,
+        longitude=longitude,
+        is_approved=False,
     )
 
 
@@ -105,13 +118,17 @@ def recent_submission_count(user):
 def create_submission(
     user, price_riel, price_date, category=None, item=None, suggested_name="",
     location=None, new_place_area=None, new_place_name="", photo=None, photo_type="receipt",
-    new_place_latitude=None, new_place_longitude=None,
+    new_place_latitude=None, new_place_longitude=None, new_place_address="",
 ):
     if not user.can_submit_prices:
         raise PhoneNotVerified
     if location is None:
         location = find_or_create_place(
-            new_place_area, new_place_name, new_place_latitude, new_place_longitude
+            new_place_area,
+            new_place_name,
+            new_place_latitude,
+            new_place_longitude,
+            address=new_place_address,
         )
     submission = PriceSubmission.objects.create(
         category=category,

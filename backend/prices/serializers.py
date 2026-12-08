@@ -28,6 +28,7 @@ class SubmitPriceSerializer(serializers.Serializer):
     )
     new_place_area = serializers.PrimaryKeyRelatedField(queryset=Area.objects.all(), required=False, allow_null=True)
     new_place_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    new_place_address = serializers.CharField(max_length=255, required=False, allow_blank=True)
     new_place_latitude = serializers.DecimalField(
         max_digits=9, decimal_places=6, required=False, allow_null=True,
         min_value=Decimal("-90"), max_value=Decimal("90"),
@@ -67,6 +68,10 @@ class SubmitPriceSerializer(serializers.Serializer):
             attrs.get("location"), attrs.get("new_place_area"), attrs.get("new_place_name")
         )
         errors.update(place_errors)
+        if location is None and (
+            attrs.get("new_place_latitude") is None or attrs.get("new_place_longitude") is None
+        ):
+            errors["new_place_latitude"] = "Please select the place location on the map."
 
         price = attrs["price"]
         if attrs["currency"] == "USD":
@@ -97,6 +102,7 @@ class SubmitPriceSerializer(serializers.Serializer):
                 new_place_name=validated_data["new_place_name"],
                 new_place_latitude=validated_data.get("new_place_latitude"),
                 new_place_longitude=validated_data.get("new_place_longitude"),
+                new_place_address=validated_data.get("new_place_address", ""),
                 photo=validated_data.get("photo"),
                 photo_type=validated_data.get("photo_type", "receipt"),
             )
@@ -142,10 +148,28 @@ class PriceSubmissionSerializer(serializers.ModelSerializer):
 class QueueSerializer(PriceSubmissionSerializer):
     submitted_by = serializers.CharField(source="user.username", read_only=True)
     location_approved = serializers.BooleanField(source="location.is_approved", read_only=True)
+    location_area_name = serializers.CharField(source="location.area.name", read_only=True)
+    location_address = serializers.CharField(source="location.address", read_only=True)
+    location_latitude = serializers.DecimalField(
+        source="location.latitude", max_digits=9, decimal_places=6, read_only=True
+    )
+    location_longitude = serializers.DecimalField(
+        source="location.longitude", max_digits=9, decimal_places=6, read_only=True
+    )
+    directions_url = serializers.CharField(source="location.directions_url", read_only=True)
 
     class Meta(PriceSubmissionSerializer.Meta):
         fields = PriceSubmissionSerializer.Meta.fields + (
-            "submitted_by", "location_approved", "is_outlier", "is_duplicate", "flag_note",
+            "submitted_by",
+            "location_approved",
+            "location_area_name",
+            "location_address",
+            "location_latitude",
+            "location_longitude",
+            "directions_url",
+            "is_outlier",
+            "is_duplicate",
+            "flag_note",
         )
         read_only_fields = fields
 

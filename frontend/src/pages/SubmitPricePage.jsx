@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Camera, LocateFixed, Send, ShieldAlert } from "lucide-react";
+import { Camera, Send, ShieldAlert } from "lucide-react";
 import { getAreas, getCategories, getItems, getLocations } from "../api/catalog";
 import { extractApiError } from "../api/client";
 import { submitPrice } from "../api/prices";
 import { ErrorAlert, LoadingState } from "../components/Feedback";
+import { LocationPickerMap } from "../components/LocationPickerMap";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Select, Separator } from "@/components/ui/input";
@@ -57,17 +58,18 @@ export function SubmitPricePage() {
   const [newPlaceName, setNewPlaceName] = useState("");
   const [newPlaceLat, setNewPlaceLat] = useState("");
   const [newPlaceLng, setNewPlaceLng] = useState("");
+  const [newPlaceAddress, setNewPlaceAddress] = useState("");
 
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState("KHR");
   const [priceDate, setPriceDate] = useState(todayIso());
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
-  const [photoType, setPhotoType] = useState("receipt");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const mapSectionRef = useRef(null);
 
   useEffect(() => {
     const loadAllItems = async () => {
@@ -141,21 +143,34 @@ export function SubmitPricePage() {
     setPhotoPreview(URL.createObjectURL(file));
   };
 
-  const handleLocateMe = () => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setNewPlaceLat(pos.coords.latitude.toFixed(6));
-        setNewPlaceLng(pos.coords.longitude.toFixed(6));
-      },
-      () => {}
-    );
-  };
+  const handleMapLocationChange = useCallback(({ latitude, longitude, address }) => {
+    setNewPlaceLat(latitude);
+    setNewPlaceLng(longitude);
+    setNewPlaceAddress(address);
+    if (latitude && longitude) {
+      setFieldErrors((prev) => {
+        if (!prev.new_place_latitude && !prev.new_place_longitude) return prev;
+        const next = { ...prev };
+        delete next.new_place_latitude;
+        delete next.new_place_longitude;
+        return next;
+      });
+    }
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     setFieldErrors({});
+
+    if (placeMode === "new" && (!newPlaceLat.trim() || !newPlaceLng.trim())) {
+      const msg = t("submit.mapRequiredError");
+      setFieldErrors({ new_place_latitude: msg });
+      setError(msg);
+      mapSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -173,8 +188,11 @@ export function SubmitPricePage() {
       } else {
         if (newPlaceArea) formData.append("new_place_area", newPlaceArea);
         formData.append("new_place_name", newPlaceName.trim());
-        if (newPlaceLat.trim()) formData.append("new_place_latitude", newPlaceLat.trim());
-        if (newPlaceLng.trim()) formData.append("new_place_longitude", newPlaceLng.trim());
+        formData.append("new_place_latitude", newPlaceLat.trim());
+        formData.append("new_place_longitude", newPlaceLng.trim());
+        if (newPlaceAddress.trim()) {
+          formData.append("new_place_address", newPlaceAddress.trim().slice(0, 255));
+        }
       }
 
       formData.append("price", price);
@@ -182,7 +200,6 @@ export function SubmitPricePage() {
       formData.append("price_date", priceDate);
       if (photo) {
         formData.append("photo", photo);
-        formData.append("photo_type", photoType);
       }
 
       await submitPrice(formData);
@@ -433,41 +450,14 @@ export function SubmitPricePage() {
                       )}
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-lat">{t("submit.latOptional")}</Label>
-                      <Input
-                        id="sub-lat"
-                        type="number"
-                        step="0.000001"
-                        value={newPlaceLat}
-                        onChange={(e) => setNewPlaceLat(e.target.value)}
-                        placeholder="13.095700"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="sub-lng">{t("submit.lngOptional")}</Label>
-                      <div className="flex gap-2">
-                        <Input
-                          id="sub-lng"
-                          type="number"
-                          step="0.000001"
-                          value={newPlaceLng}
-                          onChange={(e) => setNewPlaceLng(e.target.value)}
-                          placeholder="103.202200"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          onClick={handleLocateMe}
-                          title={t("submit.useMyLocation")}
-                          aria-label={t("submit.useMyLocation")}
-                        >
-                          <LocateFixed size={16} strokeWidth={2} />
-                        </Button>
-                      </div>
-                    </div>
+                  <div ref={mapSectionRef}>
+                    <LocationPickerMap
+                      latitude={newPlaceLat}
+                      longitude={newPlaceLng}
+                      address={newPlaceAddress}
+                      onChange={handleMapLocationChange}
+                      error={fieldErrors.new_place_latitude || fieldErrors.new_place_longitude}
+                    />
                   </div>
                 </div>
               )}
@@ -540,31 +530,17 @@ export function SubmitPricePage() {
                 <Camera size={18} strokeWidth={2} className="text-amber-600" />
                 {t("submit.step4Title")}
               </h2>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="sub-photo">{t("submit.photoUploadLabel")}</Label>
-                  <Input
-                    id="sub-photo"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handlePhotoChange}
-                  />
-                  {fieldErrors.photo && (
-                    <p className="text-xs text-destructive">{fieldErrors.photo}</p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="sub-ptype">{t("submit.photoTypeLabel")}</Label>
-                  <Select
-                    id="sub-ptype"
-                    value={photoType}
-                    onChange={(e) => setPhotoType(e.target.value)}
-                  >
-                    <option value="receipt">{t("submit.photoReceipt")}</option>
-                    <option value="menu">{t("submit.photoMenu")}</option>
-                    <option value="other">{t("submit.photoOther")}</option>
-                  </Select>
-                </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sub-photo">{t("submit.photoUploadLabel")}</Label>
+                <Input
+                  id="sub-photo"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handlePhotoChange}
+                />
+                {fieldErrors.photo && (
+                  <p className="text-xs text-destructive">{fieldErrors.photo}</p>
+                )}
               </div>
               {photoPreview && (
                 <img
