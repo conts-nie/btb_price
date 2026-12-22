@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import IsModerator
+from bookings.models import DestinationRequest
 from catalog.models import Area, Category, Item, Location, Unit
 from catalog.queries import items_with_prices
 from catalog.serializers import CategorySerializer, ItemListSerializer
@@ -252,6 +253,9 @@ class ManageDashboardView(APIView):
             "submitters_today": todays.values("user").distinct().count(),
             "pending_count": queue_counts["all"],
             "flagged_pending": queue_counts["flagged"],
+            "pending_destination_requests": DestinationRequest.objects.filter(
+                status=DestinationRequest.Status.PENDING
+            ).count(),
             "approved_total": PriceSubmission.objects.filter(status=Status.APPROVED).count(),
             "queue_counts": queue_counts,
             "freshness_counts": freshness_counts,

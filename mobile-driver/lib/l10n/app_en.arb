@@ -1,0 +1,1294 @@
+{
+  "@@locale": "en",
+  "appTitle": "BTB Driver",
+  "@appTitle": {
+    "description": "Application title shown in OS task switcher and browser tab."
+  },
+  "languageNameEnglish": "English",
+  "@languageNameEnglish": {
+    "description": "Accessible label for choosing English in the language switcher."
+  },
+  "languageNameKhmer": "ភាសាខ្មែរ",
+  "@languageNameKhmer": {
+    "description": "Accessible label for choosing Khmer in the language switcher."
+  },
+  "commonCancel": "Cancel",
+  "@commonCancel": {
+    "description": "Generic cancel action button."
+  },
+  "commonSave": "Save",
+  "@commonSave": {
+    "description": "Generic save action button."
+  },
+  "commonRefresh": "Refresh",
+  "@commonRefresh": {
+    "description": "Tooltip for refresh icon buttons."
+  },
+  "commonRetry": "Retry",
+  "@commonRetry": {
+    "description": "Button label to retry a failed load."
+  },
+  "commonBack": "Back",
+  "@commonBack": {
+    "description": "Button label to close a dialog without confirming."
+  },
+  "commonRequired": "Required.",
+  "@commonRequired": {
+    "description": "Validation message for required form fields."
+  },
+  "commonImageTooLarge": "Image must be 5 MB or smaller.",
+  "@commonImageTooLarge": {
+    "description": "Validation error when a selected image exceeds the 5 MB upload limit."
+  },
+  "commonLogOut": "Log out",
+  "@commonLogOut": {
+    "description": "Button or tooltip label to sign out of the app."
+  },
+  "serverLabel": "Server: {url}",
+  "@serverLabel": {
+    "description": "Displays the currently configured backend server URL.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "errorRequestTimedOut": "Request timed out. Check that the server at {url} is reachable.",
+  "@errorRequestTimedOut": {
+    "description": "Error shown when an API request exceeds the timeout.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "errorServerUnreachable": "Could not reach the server at {url}. Make sure Django is running and the Server URL is correct.",
+  "@errorServerUnreachable": {
+    "description": "Error shown when the device cannot connect to the backend server.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "errorUploadTimedOut": "Upload timed out. Check your connection and try a smaller image.",
+  "@errorUploadTimedOut": {
+    "description": "Error shown when a multipart image upload times out."
+  },
+  "errorTooManyAttempts": "Too many attempts. Please wait a moment and try again.",
+  "@errorTooManyAttempts": {
+    "description": "Fallback error shown for HTTP 429 rate-limit responses."
+  },
+  "errorSessionExpired": "Your session expired. Please log in again.",
+  "@errorSessionExpired": {
+    "description": "Notice shown when the stored auth token is rejected with HTTP 401."
+  },
+  "errorHttpFailed": "Request failed (HTTP {statusCode}).",
+  "@errorHttpFailed": {
+    "description": "Fallback error when the server returns an unexpected HTTP status.",
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
+  "durationMinutes": "{minutes} min",
+  "@durationMinutes": {
+    "description": "Short duration label under one hour.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHours": "{hours} hr",
+  "@durationHours": {
+    "description": "Short duration label for an exact number of hours.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "durationHoursMinutes": "{hours} hr {minutes} min",
+  "@durationHoursMinutes": {
+    "description": "Short duration label with both hours and minutes.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "countdownExpired": "Expired",
+  "@countdownExpired": {
+    "description": "Label shown when a countdown timer reaches zero."
+  },
+  "countdownHoursMinutes": "{hours}h {minutes}m",
+  "@countdownHoursMinutes": {
+    "description": "Remaining time label when at least one hour remains.",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "countdownMinutesSeconds": "{minutes}m {seconds}s",
+  "@countdownMinutesSeconds": {
+    "description": "Remaining time label when under one hour remains.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "String"
+      }
+    }
+  },
+  "relativeJustNow": "Just now",
+  "@relativeJustNow": {
+    "description": "Relative timestamp for events under one minute ago."
+  },
+  "relativeMinutesAgo": "{count}m ago",
+  "@relativeMinutesAgo": {
+    "description": "Relative timestamp in minutes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "relativeHoursAgo": "{count}h ago",
+  "@relativeHoursAgo": {
+    "description": "Relative timestamp in hours.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "relativeDaysAgo": "{count}d ago",
+  "@relativeDaysAgo": {
+    "description": "Relative timestamp in days.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vehicleTukTuk": "Tuk-tuk",
+  "@vehicleTukTuk": {
+    "description": "Vehicle type label for tuk_tuk."
+  },
+  "vehiclePassApp": "PassApp",
+  "@vehiclePassApp": {
+    "description": "Vehicle type label for passapp."
+  },
+  "vehicleRemorque": "Remorque",
+  "@vehicleRemorque": {
+    "description": "Vehicle type label for remorque."
+  },
+  "statusPending": "Pending",
+  "@statusPending": {
+    "description": "Status badge label for pending bookings and driver applications."
+  },
+  "statusAccepted": "Accepted",
+  "@statusAccepted": {
+    "description": "Status badge label for accepted bookings awaiting visitor confirmation."
+  },
+  "statusConfirmed": "Confirmed",
+  "@statusConfirmed": {
+    "description": "Status badge label for confirmed bookings."
+  },
+  "statusApproved": "Approved",
+  "@statusApproved": {
+    "description": "Status badge label for approved driver profiles."
+  },
+  "statusCompleted": "Completed",
+  "@statusCompleted": {
+    "description": "Status badge label for completed trips."
+  },
+  "statusRejected": "Rejected",
+  "@statusRejected": {
+    "description": "Status badge label for rejected bookings or applications."
+  },
+  "statusSuspended": "Suspended",
+  "@statusSuspended": {
+    "description": "Status badge label for suspended driver accounts."
+  },
+  "statusCancelled": "Cancelled",
+  "@statusCancelled": {
+    "description": "Status badge label for cancelled bookings."
+  },
+  "statusExpired": "Expired",
+  "@statusExpired": {
+    "description": "Status badge label for expired bookings."
+  },
+  "statusUnknown": "Unknown",
+  "@statusUnknown": {
+    "description": "Fallback status badge label when status is empty."
+  },
+  "telegramTitle": "Verify your phone via Telegram",
+  "@telegramTitle": {
+    "description": "Heading of the Telegram phone verification card."
+  },
+  "telegramPhoneLabel": "Phone: {phone}",
+  "@telegramPhoneLabel": {
+    "description": "Displays the masked phone number being verified.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "telegramInstructions": "1. Tap \"Open Telegram Bot\" and press Start.\n2. Share your contact in Telegram to receive a 6-digit code.\n3. Enter the code below within {minutes} minutes.",
+  "@telegramInstructions": {
+    "description": "Step-by-step Telegram verification instructions.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "telegramBotNotConfigured": "Telegram bot is not configured on the server yet. Ask an admin to set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME in backend/.env.",
+  "@telegramBotNotConfigured": {
+    "description": "Warning shown when the backend Telegram bot is not configured."
+  },
+  "telegramOpenBot": "Open Telegram Bot",
+  "@telegramOpenBot": {
+    "description": "Button that launches the Telegram bot deep link."
+  },
+  "telegramOpenError": "Could not open Telegram. Open this link manually: {url}",
+  "@telegramOpenError": {
+    "description": "Error when url_launcher fails to open Telegram.",
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "telegramDevModeNote": "Dev mode is active: tapping Start in the bot sends a test code without checking your shared phone contact.",
+  "@telegramDevModeNote": {
+    "description": "Informational banner shown when backend TELEGRAM_DEV_MODE is enabled."
+  },
+  "telegramCodeExpired": "This verification code has expired. Please start again.",
+  "@telegramCodeExpired": {
+    "description": "Banner shown when the Telegram OTP code expires."
+  },
+  "telegramCodeSent": "Code sent — check Telegram!",
+  "@telegramCodeSent": {
+    "description": "Status text after the bot sends the 6-digit code."
+  },
+  "telegramWaiting": "Waiting for Telegram confirmation…",
+  "@telegramWaiting": {
+    "description": "Status text while waiting for the user to finish the Telegram bot step."
+  },
+  "telegramCodeLabel": "6-digit code",
+  "@telegramCodeLabel": {
+    "description": "Input label for the 6-digit OTP code."
+  },
+  "telegramCodeInvalid": "Enter the 6-digit code from Telegram.",
+  "@telegramCodeInvalid": {
+    "description": "Client-side validation error when the code is not 6 digits."
+  },
+  "telegramVerifyCode": "Verify code",
+  "@telegramVerifyCode": {
+    "description": "Default confirm button label on TelegramVerifyCard."
+  },
+  "telegramStartAgain": "Start again",
+  "@telegramStartAgain": {
+    "description": "Button to restart phone verification."
+  },
+  "telegramEditDetails": "Edit details",
+  "@telegramEditDetails": {
+    "description": "Default button label to return to the previous form step."
+  },
+  "loginSubtitle": "Battambang Price Guide — Tuk-Tuk Partner App",
+  "@loginSubtitle": {
+    "description": "Tagline shown under the app name on the login screen."
+  },
+  "loginIdentifierLabel": "Phone number or username",
+  "@loginIdentifierLabel": {
+    "description": "Input label for phone number or username on login."
+  },
+  "loginIdentifierRequired": "Enter your phone number or username.",
+  "@loginIdentifierRequired": {
+    "description": "Validation error when the login identifier is blank."
+  },
+  "loginPasswordLabel": "Password",
+  "@loginPasswordLabel": {
+    "description": "Input label for password on login."
+  },
+  "loginPasswordRequired": "Enter your password.",
+  "@loginPasswordRequired": {
+    "description": "Validation error when the login password is blank."
+  },
+  "loginShowPasswordTooltip": "Show password",
+  "@loginShowPasswordTooltip": {
+    "description": "Tooltip for revealing the password text."
+  },
+  "loginHidePasswordTooltip": "Hide password",
+  "@loginHidePasswordTooltip": {
+    "description": "Tooltip for obscuring the password text."
+  },
+  "loginButton": "Log in",
+  "@loginButton": {
+    "description": "Primary login submit button."
+  },
+  "loginCreateAccountButton": "Create driver account",
+  "@loginCreateAccountButton": {
+    "description": "Secondary button to open driver registration."
+  },
+  "loginUnexpectedError": "Unexpected error while logging in.",
+  "@loginUnexpectedError": {
+    "description": "Fallback error shown when login throws a non-API exception."
+  },
+  "serverDialogTitle": "Backend Server URL",
+  "@serverDialogTitle": {
+    "description": "Title of the dialog to configure the API server URL."
+  },
+  "serverDialogHelper": "Default: {defaultUrl}\nOn a real phone over Wi-Fi, enter your PC IP (for example http://192.168.1.50:8000).",
+  "@serverDialogHelper": {
+    "description": "Instructions inside the server URL configuration dialog.",
+    "placeholders": {
+      "defaultUrl": {
+        "type": "String"
+      }
+    }
+  },
+  "serverDialogUrlLabel": "Server URL",
+  "@serverDialogUrlLabel": {
+    "description": "Input field label for backend server URL."
+  },
+  "serverDialogReset": "Reset default",
+  "@serverDialogReset": {
+    "description": "Action button to reset server URL to default."
+  },
+  "serverDialogInvalidScheme": "Start with http:// or https://",
+  "@serverDialogInvalidScheme": {
+    "description": "Validation error when server URL lacks an HTTP scheme."
+  },
+  "registerTitle": "Driver Registration",
+  "@registerTitle": {
+    "description": "AppBar title on the driver registration screen."
+  },
+  "registerStepDetails": "Your details",
+  "@registerStepDetails": {
+    "description": "Step 1 label in registration wizard."
+  },
+  "registerStepVerify": "Verify phone",
+  "@registerStepVerify": {
+    "description": "Step 2 label in registration wizard."
+  },
+  "registerConfirmCreateButton": "Confirm & create account",
+  "@registerConfirmCreateButton": {
+    "description": "Confirm button label on registration step 2."
+  },
+  "registerUsernameLabel": "Username *",
+  "@registerUsernameLabel": {
+    "description": "Required username field label on registration."
+  },
+  "registerUsernameHint": "e.g. Sokha Driver",
+  "@registerUsernameHint": {
+    "description": "Example username hint on registration."
+  },
+  "registerUsernameRequired": "Username is required.",
+  "@registerUsernameRequired": {
+    "description": "Validation error when username is blank."
+  },
+  "registerPhoneLabel": "Phone number *",
+  "@registerPhoneLabel": {
+    "description": "Required phone number field label on registration."
+  },
+  "registerPhoneRequired": "Phone number is required.",
+  "@registerPhoneRequired": {
+    "description": "Validation error when phone number is blank."
+  },
+  "registerEmailLabel": "Email (optional)",
+  "@registerEmailLabel": {
+    "description": "Optional email field label on registration."
+  },
+  "registerPasswordLabel": "Password *",
+  "@registerPasswordLabel": {
+    "description": "Required password field label on registration."
+  },
+  "registerPasswordHelper": "At least 8 characters, not common.",
+  "@registerPasswordHelper": {
+    "description": "Helper text describing password requirements."
+  },
+  "registerPasswordTooShort": "Password must be at least 8 characters.",
+  "@registerPasswordTooShort": {
+    "description": "Validation error when password is shorter than 8 characters."
+  },
+  "registerConfirmPasswordLabel": "Confirm password *",
+  "@registerConfirmPasswordLabel": {
+    "description": "Confirm password field label on registration."
+  },
+  "registerPasswordsMismatch": "Passwords do not match.",
+  "@registerPasswordsMismatch": {
+    "description": "Validation error when password and confirmation differ."
+  },
+  "registerContinueButton": "Continue & verify phone",
+  "@registerContinueButton": {
+    "description": "Submit button on registration step 1."
+  },
+  "registerFooterNote": "Your account is only created after you verify your phone via Telegram. Next, you will submit your tuk-tuk details for admin approval.",
+  "@registerFooterNote": {
+    "description": "Explanatory footer below registration step 1."
+  },
+  "registerExpiredNotice": "Verification expired. Please start again.",
+  "@registerExpiredNotice": {
+    "description": "Error shown when a pending registration expires during polling."
+  },
+  "registerRestartNotice": "Please start registration again.",
+  "@registerRestartNotice": {
+    "description": "Error shown if the registration key is missing before confirmation."
+  },
+  "applyTitle": "Driver Application",
+  "@applyTitle": {
+    "description": "AppBar title for first-time driver application."
+  },
+  "applyTitleVerifyPhone": "Verify Phone Number",
+  "@applyTitleVerifyPhone": {
+    "description": "AppBar title when a legacy account needs phone verification."
+  },
+  "applyTitleUnderReview": "Application Under Review",
+  "@applyTitleUnderReview": {
+    "description": "AppBar title while a driver application is pending admin review."
+  },
+  "applyTitleSuspended": "Account Suspended",
+  "@applyTitleSuspended": {
+    "description": "AppBar title when a driver account is suspended."
+  },
+  "applyTitleNeedsUpdate": "Application Needs Update",
+  "@applyTitleNeedsUpdate": {
+    "description": "AppBar title when a driver application was rejected and needs changes."
+  },
+  "applyChangePhone": "Change phone",
+  "@applyChangePhone": {
+    "description": "Button label to edit phone number during legacy phone verification."
+  },
+  "applyPhoneVerifyTitle": "Phone verification required",
+  "@applyPhoneVerifyTitle": {
+    "description": "Banner title when phone must be verified before applying."
+  },
+  "applyPhoneVerifyMessage": "Before applying as a driver, please verify your phone number via Telegram.",
+  "@applyPhoneVerifyMessage": {
+    "description": "Banner body explaining phone verification is required."
+  },
+  "applyPhoneLabel": "Phone number",
+  "@applyPhoneLabel": {
+    "description": "Phone input label on the legacy phone verification form."
+  },
+  "applyGetTelegramCode": "Get Telegram code",
+  "@applyGetTelegramCode": {
+    "description": "Button to start Telegram verification for an existing account."
+  },
+  "applyStatusSuspendedDesc": "Your driver profile is currently suspended and hidden from visitors. Please contact a BTB Price Guide administrator.",
+  "@applyStatusSuspendedDesc": {
+    "description": "Explanation shown when a driver account is suspended."
+  },
+  "applyStatusRejectedDesc": "An administrator asked you to update your application before approving it.",
+  "@applyStatusRejectedDesc": {
+    "description": "Explanation shown when a driver application was rejected."
+  },
+  "applyStatusPendingDesc": "Thank you for applying! An administrator is reviewing your details. Once approved, you will automatically access your bookings inbox.",
+  "@applyStatusPendingDesc": {
+    "description": "Explanation shown while a driver application is under review."
+  },
+  "applyAdminNoteTitle": "Admin note",
+  "@applyAdminNoteTitle": {
+    "description": "Banner title above an administrator's review note."
+  },
+  "applySummaryVehicle": "Vehicle",
+  "@applySummaryVehicle": {
+    "description": "Summary row label for vehicle type and plate."
+  },
+  "applySummaryMaxPassengers": "Max passengers",
+  "@applySummaryMaxPassengers": {
+    "description": "Summary row label for max passenger capacity."
+  },
+  "applySummaryNationalId": "National ID",
+  "@applySummaryNationalId": {
+    "description": "Summary row label for national ID number."
+  },
+  "applySummaryLicense": "License #",
+  "@applySummaryLicense": {
+    "description": "Summary row label for driver license number."
+  },
+  "applyUploadedIdLabel": "Uploaded ID document (private)",
+  "@applyUploadedIdLabel": {
+    "description": "Caption above the driver's private ID document preview."
+  },
+  "applyEditResubmitButton": "Edit & Resubmit Application",
+  "@applyEditResubmitButton": {
+    "description": "Button shown on rejected status view to reopen the application form."
+  },
+  "applyCheckingStatus": "Checking…",
+  "@applyCheckingStatus": {
+    "description": "Button text while refreshing approval status."
+  },
+  "applyCheckStatusButton": "Check approval status",
+  "@applyCheckStatusButton": {
+    "description": "Button to manually check if an application has been approved."
+  },
+  "applyRejectionReasonTitle": "Previous rejection reason",
+  "@applyRejectionReasonTitle": {
+    "description": "Banner title showing why the previous submission was rejected."
+  },
+  "applyPrivacyIntro": "Submit your tuk-tuk and ID details for admin verification. Your ID number and document photo are kept private and are never shown to visitors.",
+  "@applyPrivacyIntro": {
+    "description": "Introductory banner explaining verification and ID privacy."
+  },
+  "applyDisplayNameLabel": "Display name (shown to visitors) *",
+  "@applyDisplayNameLabel": {
+    "description": "Display name input label on the application form."
+  },
+  "applyVehicleTypeLabel": "Vehicle type *",
+  "@applyVehicleTypeLabel": {
+    "description": "Vehicle type dropdown label on the application form."
+  },
+  "applyLicensePlateLabel": "License plate *",
+  "@applyLicensePlateLabel": {
+    "description": "License plate input label."
+  },
+  "applyMaxSeatsRequiredLabel": "Max seats *",
+  "@applyMaxSeatsRequiredLabel": {
+    "description": "Required max passenger seats dropdown label."
+  },
+  "applyLanguagesSpokenLabel": "Languages spoken",
+  "@applyLanguagesSpokenLabel": {
+    "description": "Languages spoken field label."
+  },
+  "applyBioOptionalLabel": "Short intro / bio (optional)",
+  "@applyBioOptionalLabel": {
+    "description": "Optional driver intro field label on application form."
+  },
+  "applyPrivateSectionTitle": "Private verification details",
+  "@applyPrivateSectionTitle": {
+    "description": "Section heading for private ID verification fields."
+  },
+  "applyNationalIdLabel": "National ID number *",
+  "@applyNationalIdLabel": {
+    "description": "Required national ID number input label."
+  },
+  "applyDriverLicenseOptionalLabel": "Driver license number (optional)",
+  "@applyDriverLicenseOptionalLabel": {
+    "description": "Optional driver license number input label."
+  },
+  "applyProfilePhotoLabel": "Profile photo (optional)",
+  "@applyProfilePhotoLabel": {
+    "description": "Photo picker tile label for driver avatar."
+  },
+  "applyVehiclePhotoLabel": "Vehicle photo (optional)",
+  "@applyVehiclePhotoLabel": {
+    "description": "Photo picker tile label for vehicle photo."
+  },
+  "applyIdDocPhotoLabel": "ID / license photo (private, optional)",
+  "@applyIdDocPhotoLabel": {
+    "description": "Photo picker tile label for private ID document."
+  },
+  "applyExistingPhotoKept": "Existing photo kept",
+  "@applyExistingPhotoKept": {
+    "description": "Subtitle showing an existing photo will be retained on resubmit."
+  },
+  "applyExistingIdKept": "Existing ID kept",
+  "@applyExistingIdKept": {
+    "description": "Subtitle showing an existing ID document will be retained on resubmit."
+  },
+  "applyResubmitButton": "Resubmit application",
+  "@applyResubmitButton": {
+    "description": "Submit button when editing a rejected application."
+  },
+  "applySubmitButton": "Submit for admin approval",
+  "@applySubmitButton": {
+    "description": "Submit button for a new driver application."
+  },
+  "navBookings": "Bookings",
+  "@navBookings": {
+    "description": "Bottom navigation label for the Bookings tab."
+  },
+  "navRoutes": "Routes",
+  "@navRoutes": {
+    "description": "Bottom navigation label for the Routes & Availability tab."
+  },
+  "navAlerts": "Alerts",
+  "@navAlerts": {
+    "description": "Bottom navigation label for the Notifications tab."
+  },
+  "navProfile": "Profile",
+  "@navProfile": {
+    "description": "Bottom navigation label for the Profile tab."
+  },
+  "bookingsTitle": "Bookings",
+  "@bookingsTitle": {
+    "description": "AppBar title on the Bookings inbox screen."
+  },
+  "bookingsPausedChip": "Paused",
+  "@bookingsPausedChip": {
+    "description": "Compact chip shown in the AppBar when accepting bookings is turned off."
+  },
+  "bookingsTabPending": "Pending",
+  "@bookingsTabPending": {
+    "description": "Tab label for pending booking requests when count is zero."
+  },
+  "bookingsTabPendingCount": "Pending ({count})",
+  "@bookingsTabPendingCount": {
+    "description": "Tab label for pending booking requests with count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingsTabAccepted": "Accepted",
+  "@bookingsTabAccepted": {
+    "description": "Tab label for accepted bookings when count is zero."
+  },
+  "bookingsTabAcceptedCount": "Accepted ({count})",
+  "@bookingsTabAcceptedCount": {
+    "description": "Tab label for accepted bookings with count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingsTabConfirmed": "Confirmed",
+  "@bookingsTabConfirmed": {
+    "description": "Tab label for confirmed bookings when count is zero."
+  },
+  "bookingsTabConfirmedCount": "Confirmed ({count})",
+  "@bookingsTabConfirmedCount": {
+    "description": "Tab label for confirmed bookings with count.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingsTabHistory": "History",
+  "@bookingsTabHistory": {
+    "description": "Tab label for past bookings."
+  },
+  "bookingsFilterAll": "All",
+  "@bookingsFilterAll": {
+    "description": "Filter chip label to show all past bookings."
+  },
+  "bookingsEmptyPendingTitle": "No new booking requests",
+  "@bookingsEmptyPendingTitle": {
+    "description": "Empty state heading for pending bookings tab."
+  },
+  "bookingsEmptyPendingSubtitle": "Pull down to refresh. New visitor requests appear here automatically.",
+  "@bookingsEmptyPendingSubtitle": {
+    "description": "Empty state subtitle for pending bookings tab."
+  },
+  "bookingsEmptyAcceptedTitle": "No quotes waiting",
+  "@bookingsEmptyAcceptedTitle": {
+    "description": "Empty state heading for accepted bookings tab."
+  },
+  "bookingsEmptyAcceptedSubtitle": "Accepted bookings waiting for the passenger to confirm appear here.",
+  "@bookingsEmptyAcceptedSubtitle": {
+    "description": "Empty state subtitle for accepted bookings tab."
+  },
+  "bookingsEmptyConfirmedTitle": "No upcoming confirmed trips",
+  "@bookingsEmptyConfirmedTitle": {
+    "description": "Empty state heading for confirmed bookings tab."
+  },
+  "bookingsEmptyConfirmedSubtitle": "Once a passenger confirms your quote, the trip and their phone number appear here.",
+  "@bookingsEmptyConfirmedSubtitle": {
+    "description": "Empty state subtitle for confirmed bookings tab."
+  },
+  "bookingsEmptyHistoryTitle": "No past bookings yet",
+  "@bookingsEmptyHistoryTitle": {
+    "description": "Empty state heading for history bookings tab."
+  },
+  "bookingsEmptyHistorySubtitle": "Completed, cancelled, rejected, and expired trips are recorded here.",
+  "@bookingsEmptyHistorySubtitle": {
+    "description": "Empty state subtitle for history bookings tab."
+  },
+  "bookingsLoadingMore": "Loading…",
+  "@bookingsLoadingMore": {
+    "description": "Button text while loading the next page of history."
+  },
+  "bookingsLoadMore": "Load more",
+  "@bookingsLoadMore": {
+    "description": "Button text to load additional history items."
+  },
+  "bookingsVisitorPax": "{visitorName} · {count, plural, =1{1 pax} other{{count} pax}}",
+  "@bookingsVisitorPax": {
+    "description": "Compact passenger name and count line on booking cards.",
+    "placeholders": {
+      "visitorName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingsEndsIn": "Ends in {countdown}",
+  "@bookingsEndsIn": {
+    "description": "Countdown label on pending or accepted booking cards.",
+    "placeholders": {
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingDetailTitle": "Booking #{id}",
+  "@bookingDetailTitle": {
+    "description": "AppBar title on the booking detail screen.",
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingNotFound": "Booking not found.",
+  "@bookingNotFound": {
+    "description": "Fallback message when booking details fail to load."
+  },
+  "bookingPhoneFallback": "Phone number: {phone}",
+  "@bookingPhoneFallback": {
+    "description": "Snackbar message when the phone dialer cannot be opened.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingAcceptDialogTitle": "Accept & Quote Fare",
+  "@bookingAcceptDialogTitle": {
+    "description": "Dialog title when accepting a pending booking and quoting a fare."
+  },
+  "bookingQuotedFareLabel": "Quoted fare (KHR / ៛) *",
+  "@bookingQuotedFareLabel": {
+    "description": "Input label for quoted fare in Cambodian Riel."
+  },
+  "bookingNoteToPassengerLabel": "Note to passenger (optional)",
+  "@bookingNoteToPassengerLabel": {
+    "description": "Input label for optional note to the passenger."
+  },
+  "bookingNoteToPassengerHint": "I will wait at the hotel lobby.",
+  "@bookingNoteToPassengerHint": {
+    "description": "Example note hint when accepting a booking."
+  },
+  "bookingFareRangeError": "Enter a fare between 1 and 10,000,000៛.",
+  "@bookingFareRangeError": {
+    "description": "Validation error for an out-of-range fare quote."
+  },
+  "bookingSendQuoteButton": "Send quote",
+  "@bookingSendQuoteButton": {
+    "description": "Confirm button in the Accept & Quote Fare dialog."
+  },
+  "bookingQuoteSentSnackbar": "Quote sent! Waiting for the passenger to confirm.",
+  "@bookingQuoteSentSnackbar": {
+    "description": "Confirmation snackbar after sending a fare quote."
+  },
+  "bookingRejectDialogTitle": "Reject booking request?",
+  "@bookingRejectDialogTitle": {
+    "description": "Dialog title when rejecting a pending booking request."
+  },
+  "bookingReasonOptionalLabel": "Reason (optional)",
+  "@bookingReasonOptionalLabel": {
+    "description": "Optional reason text field label."
+  },
+  "bookingRejectReasonHint": "e.g. Another trip overlaps",
+  "@bookingRejectReasonHint": {
+    "description": "Example hint for rejecting a booking."
+  },
+  "bookingRejectConfirmButton": "Reject request",
+  "@bookingRejectConfirmButton": {
+    "description": "Confirm button in the reject dialog."
+  },
+  "bookingRejectedSnackbar": "Booking request rejected.",
+  "@bookingRejectedSnackbar": {
+    "description": "Snackbar after rejecting a booking request."
+  },
+  "bookingCancelDialogTitle": "Cancel this booking?",
+  "@bookingCancelDialogTitle": {
+    "description": "Dialog title when cancelling a booking."
+  },
+  "bookingCancelReasonLabel": "Cancellation reason (optional)",
+  "@bookingCancelReasonLabel": {
+    "description": "Optional cancellation reason label."
+  },
+  "bookingCancelReasonHint": "e.g. Vehicle issue",
+  "@bookingCancelReasonHint": {
+    "description": "Example hint for cancelling a booking."
+  },
+  "bookingCancelConfirmButton": "Cancel booking",
+  "@bookingCancelConfirmButton": {
+    "description": "Confirm button in the cancel dialog."
+  },
+  "bookingCancelledSnackbar": "Booking cancelled.",
+  "@bookingCancelledSnackbar": {
+    "description": "Snackbar after cancelling a booking."
+  },
+  "bookingCompleteDialogTitle": "Mark trip completed?",
+  "@bookingCompleteDialogTitle": {
+    "description": "Dialog title when marking a confirmed trip completed."
+  },
+  "bookingCompleteDialogBody": "Confirm that you completed the trip to {destination} with {visitorName}.",
+  "@bookingCompleteDialogBody": {
+    "description": "Confirmation text for completing a trip.",
+    "placeholders": {
+      "destination": {
+        "type": "String"
+      },
+      "visitorName": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingNotYetButton": "Not yet",
+  "@bookingNotYetButton": {
+    "description": "Dismiss button in the mark completed confirmation dialog."
+  },
+  "bookingMarkCompletedButton": "Mark completed",
+  "@bookingMarkCompletedButton": {
+    "description": "Confirm button in the mark completed dialog."
+  },
+  "bookingCompletedSnackbar": "Trip marked as completed.",
+  "@bookingCompletedSnackbar": {
+    "description": "Snackbar after marking a trip completed."
+  },
+  "bookingPendingExpiresBanner": "Respond within {countdown} before this request expires.",
+  "@bookingPendingExpiresBanner": {
+    "description": "Warning banner showing remaining time for the driver to respond.",
+    "placeholders": {
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingAcceptedExpiresBanner": "Waiting for passenger confirmation ({countdown} left).",
+  "@bookingAcceptedExpiresBanner": {
+    "description": "Warning banner showing remaining time for the visitor to confirm.",
+    "placeholders": {
+      "countdown": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingTravelDateLabel": "Travel date",
+  "@bookingTravelDateLabel": {
+    "description": "Detail row label for travel date."
+  },
+  "bookingPickupTimeLabel": "Pickup time",
+  "@bookingPickupTimeLabel": {
+    "description": "Detail row label for pickup time."
+  },
+  "bookingPickupLocationLabel": "Pickup location",
+  "@bookingPickupLocationLabel": {
+    "description": "Detail row label for pickup location."
+  },
+  "bookingPassengerLabel": "Passenger",
+  "@bookingPassengerLabel": {
+    "description": "Detail row label for passenger information."
+  },
+  "bookingPassengerSummary": "{visitorName} · {count, plural, =1{1 passenger} other{{count} passengers}}",
+  "@bookingPassengerSummary": {
+    "description": "Passenger name and pluralized passenger count.",
+    "placeholders": {
+      "visitorName": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingAgreedFareLabel": "Agreed fare",
+  "@bookingAgreedFareLabel": {
+    "description": "Fare row label for confirmed bookings."
+  },
+  "bookingQuotedFareRowLabel": "Quoted fare",
+  "@bookingQuotedFareRowLabel": {
+    "description": "Fare row label for non-confirmed bookings with a quote."
+  },
+  "bookingPassengerNoteLabel": "Passenger note",
+  "@bookingPassengerNoteLabel": {
+    "description": "Heading above the visitor's message."
+  },
+  "bookingDriverNoteLabel": "Your note",
+  "@bookingDriverNoteLabel": {
+    "description": "Heading above the driver's own note."
+  },
+  "bookingCancelledBy": "Cancelled by {role}",
+  "@bookingCancelledBy": {
+    "description": "Banner title showing who cancelled the booking.",
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingCancellationNoteTitle": "Cancellation note",
+  "@bookingCancellationNoteTitle": {
+    "description": "Fallback banner title when cancellation role is empty."
+  },
+  "bookingNoReasonProvided": "No reason provided.",
+  "@bookingNoReasonProvided": {
+    "description": "Fallback text when no cancellation reason was entered."
+  },
+  "bookingRoleVisitor": "visitor",
+  "@bookingRoleVisitor": {
+    "description": "Localized role name for visitor in cancellation banner."
+  },
+  "bookingRoleDriver": "driver",
+  "@bookingRoleDriver": {
+    "description": "Localized role name for driver in cancellation banner."
+  },
+  "bookingRoleAdmin": "admin",
+  "@bookingRoleAdmin": {
+    "description": "Localized role name for admin in cancellation banner."
+  },
+  "bookingVisitorPhoneLabel": "Passenger phone (confirmed)",
+  "@bookingVisitorPhoneLabel": {
+    "description": "Label above the unlocked passenger phone number."
+  },
+  "bookingCallButton": "Call",
+  "@bookingCallButton": {
+    "description": "Button label to dial the confirmed passenger."
+  },
+  "bookingPhonePrivacyNotice": "For privacy, the passenger’s phone number is revealed only after they confirm your booking.",
+  "@bookingPhonePrivacyNotice": {
+    "description": "Info banner explaining when the passenger phone number becomes visible."
+  },
+  "bookingActionAcceptQuote": "Accept & Quote Fare",
+  "@bookingActionAcceptQuote": {
+    "description": "Primary action button on a pending booking."
+  },
+  "bookingActionReject": "Reject Request",
+  "@bookingActionReject": {
+    "description": "Secondary destructive action button on a pending booking."
+  },
+  "bookingActionCancel": "Cancel Booking",
+  "@bookingActionCancel": {
+    "description": "Destructive action button to cancel an accepted or confirmed booking."
+  },
+  "bookingActionComplete": "Mark Trip Completed",
+  "@bookingActionComplete": {
+    "description": "Primary action button to mark a confirmed trip completed."
+  },
+  "availabilityTitle": "Availability & Routes",
+  "@availabilityTitle": {
+    "description": "AppBar title for the Availability & Routes screen."
+  },
+  "availabilityAcceptingTitle": "Accepting new bookings",
+  "@availabilityAcceptingTitle": {
+    "description": "Toggle switch title for accepting new booking requests."
+  },
+  "availabilityAcceptingSubtitle": "Turn off to pause new requests temporarily. Visitors always check your exact date/time availability against trips and blocked slots.",
+  "@availabilityAcceptingSubtitle": {
+    "description": "Toggle switch subtitle explaining how availability works."
+  },
+  "availabilityEnabledSnackbar": "You are now visible and accepting booking requests.",
+  "@availabilityEnabledSnackbar": {
+    "description": "Snackbar after turning accepting bookings on."
+  },
+  "availabilityPausedSnackbar": "New bookings paused. Existing confirmed trips stay active.",
+  "@availabilityPausedSnackbar": {
+    "description": "Snackbar after pausing new bookings."
+  },
+  "availabilityDefaultFareError": "Default fares must be between 1 and 10,000,000៛.",
+  "@availabilityDefaultFareError": {
+    "description": "Validation error when a route's default fare is out of range."
+  },
+  "availabilityRoutesSaved": "{count, plural, =1{Saved 1 destination route.} other{Saved {count} destination routes.}}",
+  "@availabilityRoutesSaved": {
+    "description": "Confirmation snackbar after saving selected destination routes.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "availabilityVersionConflict": "Your routes were updated elsewhere. The list has been refreshed — please review and tap Save routes again.",
+  "@availabilityVersionConflict": {
+    "description": "Error banner shown when saving routes returns 409 due to a stale destinations_version."
+  },
+  "availabilityDestinationsTitle": "Destinations I serve",
+  "@availabilityDestinationsTitle": {
+    "description": "Section title for destination route selection."
+  },
+  "availabilitySaveRoutesButton": "Save routes",
+  "@availabilitySaveRoutesButton": {
+    "description": "Button to save selected destination routes and fares."
+  },
+  "availabilityDestinationsHint": "Select the Battambang attractions you drive to and optionally enter your usual fare in riel.",
+  "@availabilityDestinationsHint": {
+    "description": "Helper description under Destinations I serve."
+  },
+  "availabilityNoDestinations": "No active destinations available yet.",
+  "@availabilityNoDestinations": {
+    "description": "Empty state card when no destinations exist on the server."
+  },
+  "availabilityGuideFare": "Guide {fare}",
+  "@availabilityGuideFare": {
+    "description": "Suggested reference fare shown in a destination subtitle.",
+    "placeholders": {
+      "fare": {
+        "type": "String"
+      }
+    }
+  },
+  "availabilityDefaultFareLabel": "Your default fare (KHR, optional)",
+  "@availabilityDefaultFareLabel": {
+    "description": "Input label for driver's default route fare."
+  },
+  "availabilityCustomDurationLabel": "Your est. duration (min, optional)",
+  "@availabilityCustomDurationLabel": {
+    "description": "Input label for driver's custom estimated travel duration in minutes."
+  },
+  "availabilityCustomDurationError": "Estimated duration must be between 15 and 720 minutes.",
+  "@availabilityCustomDurationError": {
+    "description": "Validation error when custom route duration is out of range."
+  },
+  "availabilityBlockedSlotsTitle": "Blocked time slots",
+  "@availabilityBlockedSlotsTitle": {
+    "description": "Section title for blocked time slots."
+  },
+  "availabilityBlockTimeButton": "Block time",
+  "@availabilityBlockTimeButton": {
+    "description": "Button to open the dialog for blocking a time slot."
+  },
+  "availabilityBlockedSlotsHint": "Block breaks, vehicle maintenance, or days off so visitors cannot book overlapping times.",
+  "@availabilityBlockedSlotsHint": {
+    "description": "Helper text under Blocked time slots."
+  },
+  "availabilityNoBlockedSlots": "No blocked time slots.",
+  "@availabilityNoBlockedSlots": {
+    "description": "Empty state card when there are no blocked time slots."
+  },
+  "availabilityRemoveSlotTooltip": "Remove",
+  "@availabilityRemoveSlotTooltip": {
+    "description": "Tooltip for deleting a blocked time slot."
+  },
+  "availabilityBlockDialogTitle": "Block Time Slot",
+  "@availabilityBlockDialogTitle": {
+    "description": "Dialog title for creating a blocked time slot."
+  },
+  "availabilityDateLabel": "Date",
+  "@availabilityDateLabel": {
+    "description": "Date picker tile title in the Block Time Slot dialog."
+  },
+  "availabilityFromTime": "From {time}",
+  "@availabilityFromTime": {
+    "description": "Start time picker button label.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "availabilityToTime": "To {time}",
+  "@availabilityToTime": {
+    "description": "End time picker button label.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "availabilityBlockReasonHint": "Lunch break, maintenance, day off…",
+  "@availabilityBlockReasonHint": {
+    "description": "Example hint for blocked time slot reason."
+  },
+  "availabilityEndAfterStartError": "End time must be after start time.",
+  "@availabilityEndAfterStartError": {
+    "description": "Validation error when end time is not after start time."
+  },
+  "availabilityEndInFutureError": "Blocked slot must end in the future.",
+  "@availabilityEndInFutureError": {
+    "description": "Validation error when blocked slot end time is in the past."
+  },
+  "availabilityBlockSlotConfirm": "Block slot",
+  "@availabilityBlockSlotConfirm": {
+    "description": "Confirm button in the Block Time Slot dialog."
+  },
+  "destRequestSectionTitle": "Destination suggestions",
+  "@destRequestSectionTitle": {
+    "description": "Section title for driver-submitted destination requests on the Routes screen."
+  },
+  "destRequestSuggestButton": "Suggest new",
+  "@destRequestSuggestButton": {
+    "description": "Button to open the Suggest a New Destination dialog."
+  },
+  "destRequestSectionHint": "Missing a Battambang attraction? Suggest it for moderator approval.",
+  "@destRequestSectionHint": {
+    "description": "Helper text under the Destination suggestions section."
+  },
+  "destRequestEmpty": "No destination suggestions yet.",
+  "@destRequestEmpty": {
+    "description": "Empty state card when the driver has submitted no destination requests."
+  },
+  "destRequestDialogTitle": "Suggest New Destination",
+  "@destRequestDialogTitle": {
+    "description": "Title of the dialog to submit a new destination request."
+  },
+  "destRequestNameEnLabel": "Destination name *",
+  "@destRequestNameEnLabel": {
+    "description": "Required English destination name input label."
+  },
+  "destRequestNameKmLabel": "Khmer name (optional)",
+  "@destRequestNameKmLabel": {
+    "description": "Optional Khmer destination name input label."
+  },
+  "destRequestAreaLabel": "Area *",
+  "@destRequestAreaLabel": {
+    "description": "Required area dropdown label in destination request dialog."
+  },
+  "destRequestLocationLabel": "Destination location *",
+  "@destRequestLocationLabel": {
+    "description": "Required location/address input label."
+  },
+  "destRequestDurationLabel": "Est. duration (min) *",
+  "@destRequestDurationLabel": {
+    "description": "Required estimated travel duration input label."
+  },
+  "destRequestPriceUsdLabel": "Est. price (USD) *",
+  "@destRequestPriceUsdLabel": {
+    "description": "Required estimated transportation price in USD input label."
+  },
+  "destRequestDescLabel": "Description (optional)",
+  "@destRequestDescLabel": {
+    "description": "Optional destination description input label."
+  },
+  "destRequestAdditionalInfoLabel": "Additional info (optional)",
+  "@destRequestAdditionalInfoLabel": {
+    "description": "Optional additional driver notes input label."
+  },
+  "destRequestSubmitButton": "Submit request",
+  "@destRequestSubmitButton": {
+    "description": "Confirm button to submit a destination suggestion."
+  },
+  "destRequestSubmittedSnackbar": "Destination suggestion submitted for review.",
+  "@destRequestSubmittedSnackbar": {
+    "description": "Snackbar shown after creating a pending destination request."
+  },
+  "destRequestWithdrawnSnackbar": "Pending destination request withdrawn.",
+  "@destRequestWithdrawnSnackbar": {
+    "description": "Snackbar shown after withdrawing a pending destination request."
+  },
+  "destRequestWithdrawTooltip": "Withdraw request",
+  "@destRequestWithdrawTooltip": {
+    "description": "Tooltip for withdrawing a pending destination request."
+  },
+  "destRequestDurationError": "Enter 15–720 min.",
+  "@destRequestDurationError": {
+    "description": "Validation error for out-of-range duration in destination request dialog."
+  },
+  "destRequestPriceUsdError": "Enter a valid USD price ($0.01–$2,500).",
+  "@destRequestPriceUsdError": {
+    "description": "Validation error for invalid USD price in destination request dialog."
+  },
+  "destRequestModeratorNote": "Admin note: {note}",
+  "@destRequestModeratorNote": {
+    "description": "Displays the moderator's review note on a reviewed destination request.",
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationsTitle": "Notifications",
+  "@notificationsTitle": {
+    "description": "AppBar title for the Notifications screen."
+  },
+  "notificationsMarkAllRead": "Mark all read",
+  "@notificationsMarkAllRead": {
+    "description": "Action button to mark all notifications as read."
+  },
+  "notificationsEmptyTitle": "No notifications yet",
+  "@notificationsEmptyTitle": {
+    "description": "Empty state heading on Notifications screen."
+  },
+  "notificationsEmptySubtitle": "New booking requests, confirmations, and cancellations will appear here.",
+  "@notificationsEmptySubtitle": {
+    "description": "Empty state subtitle on Notifications screen."
+  },
+  "profileTitle": "Driver Profile",
+  "@profileTitle": {
+    "description": "AppBar title on the Profile screen."
+  },
+  "profileUpdatedSnackbar": "Driver profile updated.",
+  "@profileUpdatedSnackbar": {
+    "description": "Snackbar message after saving driver profile edits."
+  },
+  "profilePhotoButton": "Photo",
+  "@profilePhotoButton": {
+    "description": "Action button to pick a new profile avatar photo."
+  },
+  "profilePublicListingTitle": "Public listing details",
+  "@profilePublicListingTitle": {
+    "description": "Card heading for public driver listing fields."
+  },
+  "profileDisplayNameLabel": "Display name *",
+  "@profileDisplayNameLabel": {
+    "description": "Display name field label on profile edit form."
+  },
+  "profileVehicleTypeLabel": "Vehicle type",
+  "@profileVehicleTypeLabel": {
+    "description": "Vehicle type dropdown label on profile edit form."
+  },
+  "profileMaxSeatsLabel": "Max seats",
+  "@profileMaxSeatsLabel": {
+    "description": "Max seats dropdown label on profile edit form."
+  },
+  "profileBioLabel": "Short intro / bio",
+  "@profileBioLabel": {
+    "description": "Bio field label on profile edit form."
+  },
+  "profileVehiclePhotoLabel": "Vehicle photo",
+  "@profileVehiclePhotoLabel": {
+    "description": "Label above vehicle photo preview on profile screen."
+  },
+  "profileChangeButton": "Change",
+  "@profileChangeButton": {
+    "description": "Button label to change vehicle photo."
+  },
+  "profileSaveChangesButton": "Save changes",
+  "@profileSaveChangesButton": {
+    "description": "Primary submit button to save profile edits."
+  },
+  "profilePrivateInfoTitle": "Private verification info",
+  "@profilePrivateInfoTitle": {
+    "description": "Expansion tile title for private driver ID information."
+  },
+  "profilePrivateInfoSubtitle": "Hidden from visitors (admin & you only)",
+  "@profilePrivateInfoSubtitle": {
+    "description": "Expansion tile subtitle noting ID info is private."
+  },
+  "profileDriverLicenseLabel": "Driver license",
+  "@profileDriverLicenseLabel": {
+    "description": "List tile label for driver license number."
+  },
+  "profileLanguageTitle": "Language",
+  "@profileLanguageTitle": {
+    "description": "Settings card title for changing app language."
+  },
+  "profileLanguageSubtitle": "Switch app language and sync with your account",
+  "@profileLanguageSubtitle": {
+    "description": "Settings card subtitle explaining language switching."
+  },
+  "profileLogoutDialogTitle": "Log out?",
+  "@profileLogoutDialogTitle": {
+    "description": "Confirmation dialog title before logging out."
+  },
+  "profileLogoutDialogBody": "Your mobile token will be revoked. You can log back in anytime.",
+  "@profileLogoutDialogBody": {
+    "description": "Confirmation dialog body before logging out."
+  },
+  "profileLoggingOut": "Logging out…",
+  "@profileLoggingOut": {
+    "description": "Button label while logout request is in progress."
+  }
+}

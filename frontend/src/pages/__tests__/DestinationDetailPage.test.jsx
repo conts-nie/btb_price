@@ -110,4 +110,62 @@ describe("DestinationDetailPage", () => {
     );
     expect(await screen.findByText(/bookings\.requestSentBanner/)).toBeInTheDocument();
   });
+
+  it("displays approved destination address, directions link, and each driver's independent fare and duration", async () => {
+    mockGetDestinationDetail.mockResolvedValueOnce({
+      id: 9,
+      name_en: "Banan Vineyard",
+      name_km: "ចំការទំពាំងបាយជូរ",
+      description_en: "Local vineyard stop.",
+      area_name: "Banan",
+      address: "Banan Road km 14",
+      directions_url: "https://www.google.com/maps/dir/?api=1&destination=12.990123,103.160456",
+      estimated_duration_minutes: 140,
+      suggested_fare_riel: 60000,
+    });
+    mockGetDestinationDrivers.mockResolvedValue([
+      {
+        id: 20,
+        display_name: "Driver Chan",
+        vehicle_type: "tuk_tuk",
+        vehicle_plate: "3A-1001",
+        max_passengers: 4,
+        default_fare_riel: 50000,
+        estimated_duration_minutes: 150,
+        is_available: null,
+        busy_reason: "",
+      },
+      {
+        id: 21,
+        display_name: "Driver Borey",
+        vehicle_type: "passapp",
+        vehicle_plate: "3B-2002",
+        max_passengers: 4,
+        default_fare_riel: 72000,
+        estimated_duration_minutes: 180,
+        is_available: null,
+        busy_reason: "",
+      },
+    ]);
+
+    render(
+      <MemoryRouter initialEntries={["/destinations/9"]}>
+        <Routes>
+          <Route path="/destinations/:id" element={<DestinationDetailPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("Banan Road km 14")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /itemDetail\.directions/ })).toHaveAttribute(
+      "href",
+      "https://www.google.com/maps/dir/?api=1&destination=12.990123,103.160456"
+    );
+    expect(screen.getByText("Driver Chan")).toBeInTheDocument();
+    expect(screen.getByText("Driver Borey")).toBeInTheDocument();
+    expect(screen.getByText("~150 min")).toBeInTheDocument();
+    expect(screen.getByText("~180 min")).toBeInTheDocument();
+    expect(screen.getByText(/50,000/)).toBeInTheDocument();
+    expect(screen.getByText(/72,000/)).toBeInTheDocument();
+  });
 });

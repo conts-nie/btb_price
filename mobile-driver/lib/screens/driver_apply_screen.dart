@@ -1,3 +1,4 @@
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -5,9 +6,11 @@ import '../config.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/auth_state.dart';
+import '../services/locale_controller.dart';
 import '../utils/format.dart';
 import '../widgets/auth_image.dart';
 import '../widgets/error_banner.dart';
+import '../widgets/language_switcher.dart';
 import '../widgets/status_badge.dart';
 import '../widgets/telegram_verify_card.dart';
 
@@ -20,9 +23,14 @@ import '../widgets/telegram_verify_card.dart';
 /// 4. Rejected application with admin reason + resubmit form (`profile.isRejected`)
 /// 5. Suspended account notice (`profile.isSuspended`)
 class DriverApplyScreen extends StatefulWidget {
-  const DriverApplyScreen({super.key, required this.auth});
+  const DriverApplyScreen({
+    super.key,
+    required this.auth,
+    this.localeController,
+  });
 
   final AuthState auth;
+  final LocaleController? localeController;
 
   @override
   State<DriverApplyScreen> createState() => _DriverApplyScreenState();
@@ -147,13 +155,12 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
     );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     if (bytes.length > AppConfig.maxImageBytes) {
-      if (mounted) {
-        setState(() => _error = 'Image must be 5 MB or smaller.');
-      }
+      final l10n = AppLocalizations.of(context);
+      setState(() => _error = l10n.commonImageTooLarge);
       return;
     }
-    if (!mounted) return;
     setState(() {
       _error = null;
       assign(
@@ -220,27 +227,32 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final user = widget.auth.user!;
     final profile = widget.auth.driverProfile;
     final needsPhoneVerify = !user.phoneVerified && !user.isModerator;
 
-    String title = 'Driver Application';
+    String title = l10n.applyTitle;
     if (needsPhoneVerify) {
-      title = 'Verify Phone Number';
+      title = l10n.applyTitleVerifyPhone;
     } else if (profile?.isPending == true) {
-      title = 'Application Under Review';
+      title = l10n.applyTitleUnderReview;
     } else if (profile?.isSuspended == true) {
-      title = 'Account Suspended';
+      title = l10n.applyTitleSuspended;
     } else if (profile?.isRejected == true) {
-      title = 'Application Needs Update';
+      title = l10n.applyTitleNeedsUpdate;
     }
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(title),
+        title: Text(title, overflow: TextOverflow.ellipsis),
         actions: [
+          if (widget.localeController != null)
+            Center(
+              child: LanguageSwitcher(controller: widget.localeController!),
+            ),
           IconButton(
-            tooltip: 'Log out',
+            tooltip: l10n.commonLogOut,
             icon: const Icon(Icons.logout),
             onPressed: _submitting ? null : () => widget.auth.logout(),
           ),
@@ -253,11 +265,11 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 520),
               child: needsPhoneVerify
-                  ? _buildPhoneVerifyBody()
+                  ? _buildPhoneVerifyBody(l10n)
                   : (profile == null ||
                         (profile.isRejected && _showResubmitForm))
-                  ? _buildApplicationForm(profile)
-                  : _buildStatusView(profile),
+                  ? _buildApplicationForm(profile, l10n)
+                  : _buildStatusView(profile, l10n),
             ),
           ),
         ),
@@ -265,13 +277,13 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
     );
   }
 
-  Widget _buildPhoneVerifyBody() {
+  Widget _buildPhoneVerifyBody(AppLocalizations l10n) {
     if (_phoneVerifyState != null && _phoneVerifyState!.hasActiveVerification) {
       return TelegramVerifyCard(
         state: _phoneVerifyState!,
         confirming: _submitting,
         error: _error,
-        changeDetailsLabel: 'Change phone',
+        changeDetailsLabel: l10n.applyChangePhone,
         onConfirm: _confirmPhoneVerify,
         onRestart: _startPhoneVerify,
         onChangeDetails: () => setState(() => _phoneVerifyState = null),
@@ -283,18 +295,17 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const InfoBanner(
+            InfoBanner(
               tone: BannerTone.warning,
-              title: 'Phone verification required',
-              message:
-                  'Before applying as a driver, please verify your phone number via Telegram.',
+              title: l10n.applyPhoneVerifyTitle,
+              message: l10n.applyPhoneVerifyMessage,
             ),
             const SizedBox(height: 14),
             TextField(
               controller: _verifyPhoneController,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                labelText: 'Phone number',
+              decoration: InputDecoration(
+                labelText: l10n.applyPhoneLabel,
                 hintText: '012 345 678',
               ),
             ),
@@ -305,7 +316,7 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             const SizedBox(height: 14),
             FilledButton(
               onPressed: _submitting ? null : _startPhoneVerify,
-              child: const Text('Get Telegram code'),
+              child: Text(l10n.applyGetTelegramCode),
             ),
           ],
         ),
@@ -313,7 +324,7 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
     );
   }
 
-  Widget _buildStatusView(DriverProfileModel profile) {
+  Widget _buildStatusView(DriverProfileModel profile, AppLocalizations l10n) {
     final isSuspended = profile.isSuspended;
     final isRejected = profile.isRejected;
 
@@ -363,10 +374,10 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                 const SizedBox(height: 14),
                 Text(
                   isSuspended
-                      ? 'Your driver profile is currently suspended and hidden from visitors. Please contact a BTB Price Guide administrator.'
+                      ? l10n.applyStatusSuspendedDesc
                       : isRejected
-                      ? 'An administrator asked you to update your application before approving it.'
-                      : 'Thank you for applying! An administrator is reviewing your details. Once approved, you will automatically access your bookings inbox.',
+                      ? l10n.applyStatusRejectedDesc
+                      : l10n.applyStatusPendingDesc,
                 ),
                 if (profile.reviewNote.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -374,30 +385,33 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                     tone: (isSuspended || isRejected)
                         ? BannerTone.error
                         : BannerTone.info,
-                    title: 'Admin note',
+                    title: l10n.applyAdminNoteTitle,
                     message: profile.reviewNote,
                   ),
                 ],
                 const Divider(height: 28),
                 _SummaryRow(
-                  label: 'Vehicle',
+                  label: l10n.applySummaryVehicle,
                   value:
-                      '${vehicleTypeLabel(profile.vehicleType)} (${profile.vehiclePlate})',
+                      '${vehicleTypeLabel(profile.vehicleType, l10n)} (${profile.vehiclePlate})',
                 ),
                 _SummaryRow(
-                  label: 'Max passengers',
+                  label: l10n.applySummaryMaxPassengers,
                   value: '${profile.maxPassengers}',
                 ),
                 _SummaryRow(
-                  label: 'National ID',
+                  label: l10n.applySummaryNationalId,
                   value: profile.nationalIdNumber,
                 ),
                 if (profile.licenseNumber.isNotEmpty)
-                  _SummaryRow(label: 'License #', value: profile.licenseNumber),
+                  _SummaryRow(
+                    label: l10n.applySummaryLicense,
+                    value: profile.licenseNumber,
+                  ),
                 if (profile.hasIdDocument && profile.idDocumentUrl != null) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Uploaded ID document (private)',
+                    l10n.applyUploadedIdLabel,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -419,7 +433,7 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                     child: FilledButton.icon(
                       onPressed: () => setState(() => _showResubmitForm = true),
                       icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit & Resubmit Application'),
+                      label: Text(l10n.applyEditResubmitButton),
                     ),
                   )
                 else
@@ -429,7 +443,9 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                       onPressed: _refreshing ? null : _refreshStatus,
                       icon: const Icon(Icons.refresh),
                       label: Text(
-                        _refreshing ? 'Checking…' : 'Check approval status',
+                        _refreshing
+                            ? l10n.applyCheckingStatus
+                            : l10n.applyCheckStatusButton,
                       ),
                     ),
                   ),
@@ -441,7 +457,10 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
     );
   }
 
-  Widget _buildApplicationForm(DriverProfileModel? existing) {
+  Widget _buildApplicationForm(
+    DriverProfileModel? existing,
+    AppLocalizations l10n,
+  ) {
     return Form(
       key: _formKey,
       child: Column(
@@ -450,15 +469,14 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
           if (existing?.isRejected == true && existing!.reviewNote.isNotEmpty) ...[
             InfoBanner(
               tone: BannerTone.warning,
-              title: 'Previous rejection reason',
+              title: l10n.applyRejectionReasonTitle,
               message: existing.reviewNote,
             ),
             const SizedBox(height: 12),
           ] else ...[
-            const InfoBanner(
+            InfoBanner(
               tone: BannerTone.info,
-              message:
-                  'Submit your tuk-tuk and ID details for admin verification. Your ID number and document photo are kept private and are never shown to visitors.',
+              message: l10n.applyPrivacyIntro,
             ),
             const SizedBox(height: 12),
           ],
@@ -470,23 +488,27 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             controller: _displayName,
             enabled: !_submitting,
             decoration: InputDecoration(
-              labelText: 'Display name (shown to visitors) *',
+              labelText: l10n.applyDisplayNameLabel,
               errorText: _fieldErrors['display_name'],
             ),
             validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Required.' : null,
+                (v == null || v.trim().isEmpty) ? l10n.commonRequired : null,
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: _vehicleType,
+            isExpanded: true,
             decoration: InputDecoration(
-              labelText: 'Vehicle type *',
+              labelText: l10n.applyVehicleTypeLabel,
               errorText: _fieldErrors['vehicle_type'],
             ),
-            items: const [
-              DropdownMenuItem(value: 'tuk_tuk', child: Text('Tuk-tuk')),
-              DropdownMenuItem(value: 'passapp', child: Text('PassApp')),
-              DropdownMenuItem(value: 'remorque', child: Text('Remorque')),
+            items: [
+              DropdownMenuItem(value: 'tuk_tuk', child: Text(l10n.vehicleTukTuk)),
+              DropdownMenuItem(value: 'passapp', child: Text(l10n.vehiclePassApp)),
+              DropdownMenuItem(
+                value: 'remorque',
+                child: Text(l10n.vehicleRemorque),
+              ),
             ],
             onChanged: _submitting
                 ? null
@@ -503,12 +525,13 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                   controller: _vehiclePlate,
                   enabled: !_submitting,
                   decoration: InputDecoration(
-                    labelText: 'License plate *',
+                    labelText: l10n.applyLicensePlateLabel,
                     hintText: 'BTB 1A-2345',
                     errorText: _fieldErrors['vehicle_plate'],
                   ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required.' : null,
+                  validator: (v) => (v == null || v.trim().isEmpty)
+                      ? l10n.commonRequired
+                      : null,
                 ),
               ),
               const SizedBox(width: 12),
@@ -516,8 +539,9 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                 flex: 2,
                 child: DropdownButtonFormField<int>(
                   initialValue: _maxPassengers,
+                  isExpanded: true,
                   decoration: InputDecoration(
-                    labelText: 'Max seats *',
+                    labelText: l10n.applyMaxSeatsRequiredLabel,
                     errorText: _fieldErrors['max_passengers'],
                   ),
                   items: [1, 2, 3, 4, 5, 6]
@@ -537,7 +561,7 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             controller: _languages,
             enabled: !_submitting,
             decoration: InputDecoration(
-              labelText: 'Languages spoken',
+              labelText: l10n.applyLanguagesSpokenLabel,
               hintText: 'Khmer, English',
               errorText: _fieldErrors['languages_spoken'],
             ),
@@ -549,13 +573,13 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             maxLines: 2,
             maxLength: 400,
             decoration: InputDecoration(
-              labelText: 'Short intro / bio (optional)',
+              labelText: l10n.applyBioOptionalLabel,
               errorText: _fieldErrors['bio'],
             ),
           ),
           const Divider(height: 24),
           Text(
-            'Private verification details',
+            l10n.applyPrivateSectionTitle,
             style: Theme.of(
               context,
             ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -565,27 +589,27 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
             controller: _nationalId,
             enabled: !_submitting,
             decoration: InputDecoration(
-              labelText: 'National ID number *',
+              labelText: l10n.applyNationalIdLabel,
               errorText: _fieldErrors['national_id_number'],
             ),
             validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Required.' : null,
+                (v == null || v.trim().isEmpty) ? l10n.commonRequired : null,
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _license,
             enabled: !_submitting,
             decoration: InputDecoration(
-              labelText: 'Driver license number (optional)',
+              labelText: l10n.applyDriverLicenseOptionalLabel,
               errorText: _fieldErrors['license_number'],
             ),
           ),
           const SizedBox(height: 14),
           _PhotoPickerTile(
-            label: 'Profile photo (optional)',
+            label: l10n.applyProfilePhotoLabel,
             file: _avatar,
             existingLabel: existing?.avatarUrl != null
-                ? 'Existing photo kept'
+                ? l10n.applyExistingPhotoKept
                 : null,
             onPick: _submitting
                 ? null
@@ -593,10 +617,10 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
           ),
           const SizedBox(height: 8),
           _PhotoPickerTile(
-            label: 'Vehicle photo (optional)',
+            label: l10n.applyVehiclePhotoLabel,
             file: _vehiclePhoto,
             existingLabel: existing?.vehiclePhotoUrl != null
-                ? 'Existing photo kept'
+                ? l10n.applyExistingPhotoKept
                 : null,
             onPick: _submitting
                 ? null
@@ -604,10 +628,10 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
           ),
           const SizedBox(height: 8),
           _PhotoPickerTile(
-            label: 'ID / license photo (private, optional)',
+            label: l10n.applyIdDocPhotoLabel,
             file: _idDocPhoto,
             existingLabel: existing?.hasIdDocument == true
-                ? 'Existing ID kept'
+                ? l10n.applyExistingIdKept
                 : null,
             onPick: _submitting
                 ? null
@@ -624,8 +648,8 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
                   )
                 : Text(
                     existing?.isRejected == true
-                        ? 'Resubmit application'
-                        : 'Submit for admin approval',
+                        ? l10n.applyResubmitButton
+                        : l10n.applySubmitButton,
                   ),
           ),
           if (existing?.isRejected == true) ...[
@@ -634,7 +658,7 @@ class _DriverApplyScreenState extends State<DriverApplyScreen> {
               onPressed: _submitting
                   ? null
                   : () => setState(() => _showResubmitForm = false),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
           ],
         ],
@@ -654,15 +678,18 @@ class _SummaryRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 120,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
               style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
             ),
           ),
+          const SizedBox(width: 8),
           Expanded(
+            flex: 3,
             child: Text(
               value,
               style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),

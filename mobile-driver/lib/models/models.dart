@@ -80,6 +80,7 @@ class DriverDestinationModel {
     required this.destinationNameEn,
     required this.destinationNameKm,
     required this.estimatedDurationMinutes,
+    this.customDurationMinutes,
     required this.defaultFareRiel,
   });
 
@@ -87,6 +88,7 @@ class DriverDestinationModel {
   final String destinationNameEn;
   final String destinationNameKm;
   final int estimatedDurationMinutes;
+  final int? customDurationMinutes;
   final int? defaultFareRiel;
 
   factory DriverDestinationModel.fromJson(Map<String, dynamic> json) {
@@ -96,6 +98,7 @@ class DriverDestinationModel {
       destinationNameKm: _asString(json['destination_name_km']),
       estimatedDurationMinutes:
           _asInt(json['estimated_duration_minutes']) ?? 120,
+      customDurationMinutes: _asInt(json['custom_duration_minutes']),
       defaultFareRiel: _asInt(json['default_fare_riel']),
     );
   }
@@ -105,15 +108,28 @@ class DriverDestinationInput {
   const DriverDestinationInput({
     required this.destinationId,
     this.defaultFareRiel,
+    this.estimatedDurationMinutes,
   });
 
   final int destinationId;
   final int? defaultFareRiel;
+  final int? estimatedDurationMinutes;
 
   Map<String, dynamic> toJson() => {
     'destination': destinationId,
     'default_fare_riel': defaultFareRiel,
+    'estimated_duration_minutes': estimatedDurationMinutes,
   };
+}
+
+class DriverDestinationsSaveResult {
+  const DriverDestinationsSaveResult({
+    required this.destinations,
+    this.destinationsVersion,
+  });
+
+  final List<DriverDestinationModel> destinations;
+  final int? destinationsVersion;
 }
 
 class DriverProfileModel {
@@ -140,6 +156,7 @@ class DriverProfileModel {
     required this.reviewedAt,
     required this.reviewNote,
     required this.isAcceptingBookings,
+    this.destinationsVersion = 0,
     required this.destinations,
   });
 
@@ -165,6 +182,7 @@ class DriverProfileModel {
   final DateTime? reviewedAt;
   final String reviewNote;
   final bool isAcceptingBookings;
+  final int destinationsVersion;
   final List<DriverDestinationModel> destinations;
 
   bool get isApproved => approvalStatus == 'approved';
@@ -181,8 +199,18 @@ class DriverProfileModel {
     return null;
   }
 
+  int? customDurationForDestination(int destinationId) {
+    for (final item in destinations) {
+      if (item.destinationId == destinationId) {
+        return item.customDurationMinutes;
+      }
+    }
+    return null;
+  }
+
   DriverProfileModel copyWith({
     bool? isAcceptingBookings,
+    int? destinationsVersion,
     List<DriverDestinationModel>? destinations,
   }) {
     return DriverProfileModel(
@@ -208,6 +236,7 @@ class DriverProfileModel {
       reviewedAt: reviewedAt,
       reviewNote: reviewNote,
       isAcceptingBookings: isAcceptingBookings ?? this.isAcceptingBookings,
+      destinationsVersion: destinationsVersion ?? this.destinationsVersion,
       destinations: destinations ?? this.destinations,
     );
   }
@@ -250,6 +279,7 @@ class DriverProfileModel {
       reviewedAt: _asDateTime(json['reviewed_at']),
       reviewNote: _asString(json['review_note']),
       isAcceptingBookings: _asBool(json['is_accepting_bookings']),
+      destinationsVersion: _asInt(json['destinations_version']) ?? 0,
       destinations: destinations,
     );
   }
@@ -285,6 +315,116 @@ class DestinationModel {
           _asInt(json['estimated_duration_minutes']) ?? 120,
       suggestedFareRiel: _asInt(json['suggested_fare_riel']),
       photoUrl: photo.isEmpty ? null : photo,
+    );
+  }
+}
+
+class AreaModel {
+  const AreaModel({required this.id, required this.name, required this.type});
+
+  final int id;
+  final String name;
+  final String type;
+
+  factory AreaModel.fromJson(Map<String, dynamic> json) {
+    return AreaModel(
+      id: _asInt(json['id']) ?? 0,
+      name: _asString(json['name']),
+      type: _asString(json['type']),
+    );
+  }
+}
+
+class DestinationRequestModel {
+  const DestinationRequestModel({
+    required this.id,
+    required this.nameEn,
+    required this.nameKm,
+    required this.descriptionEn,
+    required this.descriptionKm,
+    required this.areaId,
+    required this.areaName,
+    required this.address,
+    required this.latitude,
+    required this.longitude,
+    required this.photoUrl,
+    required this.estimatedFareRiel,
+    required this.estimatedPriceUsd,
+    required this.estimatedDurationMinutes,
+    required this.driverNote,
+    required this.status,
+    required this.resolutionType,
+    required this.resolvedDestinationId,
+    required this.resolvedDestinationNameEn,
+    required this.resolvedDestinationNameKm,
+    required this.reviewNote,
+    required this.reviewedAt,
+    required this.createdAt,
+  });
+
+  final int id;
+  final String nameEn;
+  final String nameKm;
+  final String descriptionEn;
+  final String descriptionKm;
+  final int areaId;
+  final String areaName;
+  final String address;
+  final String? latitude;
+  final String? longitude;
+  final String? photoUrl;
+  final int? estimatedFareRiel;
+  final String? estimatedPriceUsd;
+  final int estimatedDurationMinutes;
+  final String driverNote;
+  final String status;
+  final String resolutionType;
+  final int? resolvedDestinationId;
+  final String resolvedDestinationNameEn;
+  final String resolvedDestinationNameKm;
+  final String reviewNote;
+  final DateTime? reviewedAt;
+  final DateTime? createdAt;
+
+  bool get isPending => status == 'pending';
+  bool get isApproved => status == 'approved';
+  bool get isRejected => status == 'rejected';
+  bool get hasCoordinates =>
+      latitude != null &&
+      latitude!.isNotEmpty &&
+      longitude != null &&
+      longitude!.isNotEmpty;
+
+  factory DestinationRequestModel.fromJson(Map<String, dynamic> json) {
+    final photo = _asString(json['photo_url']);
+    final lat = _asString(json['latitude']);
+    final lng = _asString(json['longitude']);
+    final usd = _asString(json['estimated_price_usd']);
+    return DestinationRequestModel(
+      id: _asInt(json['id']) ?? 0,
+      nameEn: _asString(json['name_en']),
+      nameKm: _asString(json['name_km']),
+      descriptionEn: _asString(json['description_en']),
+      descriptionKm: _asString(json['description_km']),
+      areaId: _asInt(json['area']) ?? 0,
+      areaName: _asString(json['area_name']),
+      address: _asString(json['address']),
+      latitude: lat.isEmpty ? null : lat,
+      longitude: lng.isEmpty ? null : lng,
+      photoUrl: photo.isEmpty ? null : photo,
+      estimatedFareRiel: _asInt(json['estimated_fare_riel']),
+      estimatedPriceUsd: usd.isEmpty ? null : usd,
+      estimatedDurationMinutes:
+          _asInt(json['estimated_duration_minutes']) ?? 120,
+      driverNote: _asString(json['driver_note']),
+      status: _asString(json['status']),
+      resolutionType: _asString(json['resolution_type']),
+      resolvedDestinationId: _asInt(json['resolved_destination']),
+      resolvedDestinationNameEn: _asString(json['resolved_destination_name_en']),
+      resolvedDestinationNameKm: _asString(json['resolved_destination_name_km']),
+      reviewNote: _asString(json['review_note']),
+      reviewedAt: _asDateTime(json['reviewed_at']),
+      createdAt: _asDateTime(json['created_at']),
     );
   }
 }

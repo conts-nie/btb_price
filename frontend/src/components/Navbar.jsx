@@ -8,7 +8,6 @@ import {
   Menu,
   PlusCircle,
   Receipt,
-  Search,
   Shield,
   ShoppingBag,
   User,
@@ -17,23 +16,14 @@ import {
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { VisitorNotificationBell } from "@/components/VisitorNotificationBell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useAuth } from "@/hooks/useAuth";
 import { cn } from "@/lib/utils";
 
 export function Navbar() {
-  const { user, isAuthenticated, isModerator, logout } = useAuth();
+  const { user, isAuthenticated, isModerator, isApprovedDriver, logout } = useAuth();
   const { t } = useTranslation();
-  const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
-
-  const handleSearch = (e) => {
-    e.preventDefault();
-    const trimmed = query.trim();
-    setMenuOpen(false);
-    navigate(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/browse");
-  };
 
   const handleLogout = async () => {
     setMenuOpen(false);
@@ -69,23 +59,6 @@ export function Navbar() {
           </span>
         </Link>
 
-        <form className="relative hidden flex-1 max-w-sm xl:max-w-md lg:block" onSubmit={handleSearch} role="search">
-          <Search
-            size={18}
-            strokeWidth={2}
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("nav.searchPlaceholder")}
-            aria-label={t("nav.searchAriaLabel")}
-            className="pl-9 bg-muted/40"
-          />
-        </form>
-
         <nav className="hidden items-center gap-1 lg:flex" aria-label={t("nav.mainNavigation")}>
           <NavLink to="/browse" className={navLinkClass}>
             <ShoppingBag size={18} strokeWidth={2} /> {t("nav.browse")}
@@ -105,6 +78,11 @@ export function Navbar() {
                 <Calendar size={18} strokeWidth={2} /> {t("nav.myBookings")}
               </NavLink>
             </>
+          )}
+          {isApprovedDriver && (
+            <NavLink to="/driver/destination-requests" className={navLinkClass}>
+              <MapPinned size={18} strokeWidth={2} /> {t("nav.suggestDestination")}
+            </NavLink>
           )}
           {isModerator && (
             <NavLink to="/manage" className={navLinkClass}>
@@ -161,20 +139,6 @@ export function Navbar() {
       {menuOpen && (
         <div id="mobile-nav-menu" className="border-t border-border bg-background py-4 lg:hidden">
           <div className="public-container flex flex-col gap-3">
-            <form onSubmit={handleSearch} className="flex gap-2" role="search">
-              <Input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("nav.searchShortPlaceholder")}
-                aria-label={t("nav.searchAriaLabel")}
-                className="h-10"
-              />
-              <Button type="submit" size="icon" className="h-10 w-10 shrink-0" aria-label={t("common.search")}>
-                <Search size={16} strokeWidth={2} />
-              </Button>
-            </form>
-
             <div className="flex flex-col gap-1">
               <NavLink to="/browse" className={(s) => cn(navLinkClass(s), "min-h-10 py-2")} onClick={() => setMenuOpen(false)}>
                 <ShoppingBag size={20} strokeWidth={2} /> {t("nav.browsePrices")}
@@ -197,6 +161,15 @@ export function Navbar() {
                     <User size={20} strokeWidth={2} /> {t("nav.profile")} ({user.username})
                   </NavLink>
                 </>
+              )}
+              {isApprovedDriver && (
+                <NavLink
+                  to="/driver/destination-requests"
+                  className={(s) => cn(navLinkClass(s), "min-h-10 py-2")}
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <MapPinned size={20} strokeWidth={2} /> {t("nav.suggestDestination")}
+                </NavLink>
               )}
               {isModerator && (
                 <NavLink to="/manage" className={(s) => cn(navLinkClass(s), "min-h-10 py-2")} onClick={() => setMenuOpen(false)}>

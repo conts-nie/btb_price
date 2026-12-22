@@ -39,6 +39,7 @@ CORS_ALLOWED_ORIGIN_REGEXES = env.list(
     default=[r"^http://(localhost|127\.0\.0\.1):\d+$"] if DEBUG else [],
 )
 CORS_ALLOW_CREDENTIALS = True
+CORS_EXPOSE_HEADERS = ["X-Destinations-Version"]
 
 # Turn these on in production only (USE_HTTPS=True in .env).
 USE_HTTPS = env.bool("USE_HTTPS", default=False)
@@ -212,6 +213,7 @@ REST_FRAMEWORK = {
         "rate": "60/hour",
         "confirm": "30/hour",
         "booking": "20/hour",
+        "destination_request": "10/hour",
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
@@ -248,3 +250,4 @@ BOOKING_MIN_NOTICE_MINUTES = 15
 BOOKING_MAX_PENDING_PER_VISITOR = 3
 BOOKING_DEFAULT_DURATION_MINUTES = 120
 BOOKING_MAX_DURATION_MINUTES = 720
+DESTINATION_REQUEST_MAX_PENDING_PER_DRIVER = 5

@@ -335,6 +335,17 @@ export function ManageDashboardPage() {
                 </Badge>
               </Link>
             </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/manage/destinations?tab=requests">
+                {t("manage.dashboard.destinationRequests")}
+                <Badge
+                  variant={(data.pending_destination_requests ?? 0) > 0 ? "warning" : "secondary"}
+                  className="ml-1"
+                >
+                  {data.pending_destination_requests ?? 0}
+                </Badge>
+              </Link>
+            </Button>
           </div>
         </CardContent>
       </Card>

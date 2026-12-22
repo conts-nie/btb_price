@@ -1,4 +1,27 @@
+import 'package:btb_driver/l10n/app_localizations.dart';
+import 'package:flutter/widgets.dart';
+
 import '../config.dart';
+
+/// Picks the Khmer name when Khmer (`km`) is active and [km] is non-empty,
+/// falling back to [en] otherwise.
+String pickName(BuildContext context, String en, String km) {
+  final isKm = Localizations.localeOf(context).languageCode == 'km';
+  final trimmedKm = km.trim();
+  final trimmedEn = en.trim();
+  if (isKm && trimmedKm.isNotEmpty) return trimmedKm;
+  return trimmedEn.isNotEmpty ? trimmedEn : trimmedKm;
+}
+
+/// Picks the secondary (inactive-language) name when both languages are
+/// non-empty and differ, or `null` otherwise.
+String? pickSecondaryName(BuildContext context, String en, String km) {
+  final isKm = Localizations.localeOf(context).languageCode == 'km';
+  final primary = pickName(context, en, km);
+  final secondary = (isKm ? en : km).trim();
+  if (secondary.isEmpty || secondary == primary) return null;
+  return secondary;
+}
 
 /// Formats a Cambodian Riel amount like `40,000៛`.
 String formatRiel(int? amount) {
@@ -27,12 +50,12 @@ String formatTimeString(String raw) {
   return raw;
 }
 
-String formatDurationMinutes(int minutes) {
-  if (minutes < 60) return '$minutes min';
+String formatDurationMinutes(int minutes, AppLocalizations l10n) {
+  if (minutes < 60) return l10n.durationMinutes(minutes);
   final hours = minutes ~/ 60;
   final rem = minutes % 60;
-  if (rem == 0) return '$hours hr';
-  return '$hours hr $rem min';
+  if (rem == 0) return l10n.durationHours(hours);
+  return l10n.durationHoursMinutes(hours, rem);
 }
 
 String formatDate(DateTime dt) {
@@ -49,29 +72,33 @@ String formatDateTime(DateTime? dt) {
 
 String formatTimeOfDay(int hour, int minute) => '${_two(hour)}:${_two(minute)}';
 
-/// Returns a short countdown like `14m 20s` or `Expired`.
-String formatCountdown(DateTime? expiresAt, {DateTime? now}) {
+/// Returns a short localized countdown like `14m 20s` or `Expired`.
+String formatCountdown(
+  DateTime? expiresAt,
+  AppLocalizations l10n, {
+  DateTime? now,
+}) {
   if (expiresAt == null) return '';
   final diff = expiresAt.difference(now ?? DateTime.now());
-  if (diff.isNegative || diff.inSeconds == 0) return 'Expired';
+  if (diff.isNegative || diff.inSeconds == 0) return l10n.countdownExpired;
   final mins = diff.inMinutes;
   final secs = diff.inSeconds % 60;
   if (mins >= 60) {
     final hours = mins ~/ 60;
     final remMins = mins % 60;
-    return '${hours}h ${remMins}m';
+    return l10n.countdownHoursMinutes(hours, remMins);
   }
-  return '${mins}m ${_two(secs)}s';
+  return l10n.countdownMinutesSeconds(mins, _two(secs));
 }
 
-String vehicleTypeLabel(String type) {
+String vehicleTypeLabel(String type, AppLocalizations l10n) {
   switch (type) {
     case 'tuk_tuk':
-      return 'Tuk-tuk';
+      return l10n.vehicleTukTuk;
     case 'passapp':
-      return 'PassApp';
+      return l10n.vehiclePassApp;
     case 'remorque':
-      return 'Remorque';
+      return l10n.vehicleRemorque;
     default:
       return type;
   }
@@ -97,12 +124,12 @@ String maskPhone(String phone) {
   return '$prefix ••• ••$suffix';
 }
 
-String relativeTime(DateTime? dt, {DateTime? now}) {
+String relativeTime(DateTime? dt, AppLocalizations l10n, {DateTime? now}) {
   if (dt == null) return '';
   final diff = (now ?? DateTime.now()).difference(dt.toLocal());
-  if (diff.inSeconds < 60) return 'Just now';
-  if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  if (diff.inDays < 7) return '${diff.inDays}d ago';
+  if (diff.inSeconds < 60) return l10n.relativeJustNow;
+  if (diff.inMinutes < 60) return l10n.relativeMinutesAgo(diff.inMinutes);
+  if (diff.inHours < 24) return l10n.relativeHoursAgo(diff.inHours);
+  if (diff.inDays < 7) return l10n.relativeDaysAgo(diff.inDays);
   return formatDate(dt);
 }

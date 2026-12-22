@@ -143,7 +143,7 @@ describe("ItemCard reliability and freshness display", () => {
     );
 
     const mediaDesc = screen.getByTestId("item-card-media-desc");
-    expect(mediaDesc.className).toContain("sm:flex-row");
+    expect(mediaDesc.className).toContain("flex-row");
     expect(within(mediaDesc).getByRole("img", { name: "Fried rice" })).toBeInTheDocument();
 
     const descBlock = within(mediaDesc).getByTestId("price-description");
@@ -163,8 +163,29 @@ describe("ItemCard reliability and freshness display", () => {
     expect(paragraph.className).toContain("line-clamp-3");
   });
 
-  it("keeps card layout unchanged without description and omits empty photo box when description has no photo", () => {
+  it("uses identical compact left-image and right-description layout across all photo/description combinations", () => {
     const { rerender } = render(
+      <MemoryRouter>
+        <ItemCard
+          item={{
+            ...BASE_ITEM,
+            report_count: 3,
+            reliable: true,
+            latest_photo: "http://localhost:8000/media/receipts/sample.jpg",
+            description: "Homemade broth with fresh noodles",
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    const expectedMediaClass = screen.getByTestId("item-card-media").className;
+    const expectedSlotClass = screen.getByTestId("item-card-description-slot").className;
+    expect(expectedMediaClass).not.toContain("aspect-[16/10]");
+    expect(expectedMediaClass).toContain("h-20");
+    expect(expectedMediaClass).toContain("w-20");
+
+    // Photo without description: same fixed image container and subtle placeholder text
+    rerender(
       <MemoryRouter>
         <ItemCard
           item={{
@@ -178,11 +199,13 @@ describe("ItemCard reliability and freshness display", () => {
       </MemoryRouter>
     );
 
-    expect(screen.queryByTestId("item-card-media-desc")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("price-description")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-card-media-desc").className).toContain("flex-row");
+    expect(screen.getByTestId("item-card-media").className).toBe(expectedMediaClass);
+    expect(screen.getByTestId("item-card-description-slot").className).toBe(expectedSlotClass);
     expect(screen.getByRole("img", { name: "Fried rice" })).toBeInTheDocument();
+    expect(screen.getByTestId("item-card-no-description")).toHaveTextContent("itemCard.noDescription");
 
-    // Description without photo: shows description with no empty photo box
+    // Description without photo: keeps same fixed placeholder media box on the left
     rerender(
       <MemoryRouter>
         <ItemCard
@@ -197,9 +220,28 @@ describe("ItemCard reliability and freshness display", () => {
       </MemoryRouter>
     );
 
-    expect(screen.queryByTestId("item-card-media-desc")).not.toBeInTheDocument();
+    expect(screen.getByTestId("item-card-media-desc").className).toContain("flex-row");
+    expect(screen.getByTestId("item-card-media").className).toBe(expectedMediaClass);
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText("Homemade broth with fresh noodles")).toBeInTheDocument();
+
+    // Neither photo nor description: still keeps exact same compact layout
+    rerender(
+      <MemoryRouter>
+        <ItemCard
+          item={{
+            ...BASE_ITEM,
+            report_count: 3,
+            reliable: true,
+            latest_photo: null,
+            description: "",
+          }}
+        />
+      </MemoryRouter>
+    );
+
+    expect(screen.getByTestId("item-card-media").className).toBe(expectedMediaClass);
+    expect(screen.getByTestId("item-card-no-description")).toHaveTextContent("itemCard.noDescription");
   });
 
   it("rates an item directly on the card without navigating to item detail", async () => {

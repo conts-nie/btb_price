@@ -1,3 +1,4 @@
+from decimal import Decimal
 import os
 
 from django.conf import settings
@@ -5,6 +6,7 @@ from django.core.files.storage import FileSystemStorage
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 
 from catalog.models import Area, Location
 
@@ -37,6 +39,21 @@ class Destination(models.Model):
     location = models.ForeignKey(
         Location, on_delete=models.SET_NULL, null=True, blank=True, related_name="destinations"
     )
+    address = models.CharField(max_length=255, blank=True, default="")
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("-90")), MaxValueValidator(Decimal("90"))],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))],
+    )
     photo = models.ImageField(upload_to="destinations/", null=True, blank=True)
     estimated_duration_minutes = models.PositiveSmallIntegerField(
         default=120, validators=[MinValueValidator(15), MaxValueValidator(720)]
@@ -46,9 +63,38 @@ class Destination(models.Model):
     )
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
         ordering = ["name_en"]
+        constraints = [
+            models.UniqueConstraint(
+                Lower("name_en"),
+                name="unique_destination_name_en_ci",
+            ),
+            models.UniqueConstraint(
+                Lower("name_km"),
+                condition=~Q(name_km=""),
+                name="unique_destination_name_km_nonblank_ci",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(latitude__isnull=True, longitude__isnull=True)
+                    | Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="destination_coords_both_or_neither",
+            ),
+            models.CheckConstraint(
+                condition=Q(latitude__isnull=True)
+                | Q(latitude__gte=Decimal("-90"), latitude__lte=Decimal("90")),
+                name="destination_lat_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(longitude__isnull=True)
+                | Q(longitude__gte=Decimal("-180"), longitude__lte=Decimal("180")),
+                name="destination_lng_range",
+            ),
+        ]
 
     def __str__(self):
         return self.name_en
@@ -106,6 +152,8 @@ class DriverProfile(models.Model):
 
     # Simple pause switch; does not replace per-slot date/time availability checks.
     is_accepting_bookings = models.BooleanField(default=True)
+    # Incremented whenever this driver's DriverDestination routes change (optimistic concurrency).
+    destinations_version = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -131,7 +179,7 @@ class DriverProfile(models.Model):
 
 
 class DriverDestination(models.Model):
-    """Links an approved driver to a destination they serve and an optional default fare."""
+    """Links an approved driver to a destination they serve and their own fare/duration."""
 
     driver = models.ForeignKey(
         DriverProfile, on_delete=models.CASCADE, related_name="driver_destinations"
@@ -142,6 +190,9 @@ class DriverDestination(models.Model):
     default_fare_riel = models.PositiveIntegerField(
         null=True, blank=True, validators=[MinValueValidator(1)]
     )
+    estimated_duration_minutes = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(15), MaxValueValidator(720)]
+    )
 
     class Meta:
         ordering = ["destination__name_en"]
@@ -150,10 +201,146 @@ class DriverDestination(models.Model):
                 fields=["driver", "destination"],
                 name="unique_driver_destination",
             ),
+            models.CheckConstraint(
+                condition=Q(estimated_duration_minutes__isnull=True)
+                | Q(estimated_duration_minutes__gte=15, estimated_duration_minutes__lte=720),
+                name="driver_dest_duration_15_to_720",
+            ),
         ]
 
     def __str__(self):
         return f"{self.driver.display_name} -> {self.destination.name_en}"
+
+
+class DestinationRequest(models.Model):
+    """Driver-submitted suggestion for a new Battambang destination pending moderator review.
+
+    Driver-submitted fields remain immutable after creation; moderator edits at approval
+    time are applied to the created Destination and captured in `approved_overrides`.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    class ResolutionType(models.TextChoices):
+        UNRESOLVED = "", "Unresolved"
+        CREATED_NEW = "created_new", "Created new destination"
+        LINKED_EXISTING = "linked_existing", "Linked to existing destination"
+
+    driver = models.ForeignKey(
+        DriverProfile, on_delete=models.CASCADE, related_name="destination_requests"
+    )
+    name_en = models.CharField(max_length=150)
+    name_km = models.CharField(max_length=150, blank=True)
+    description_en = models.TextField(blank=True)
+    description_km = models.TextField(blank=True)
+    area = models.ForeignKey(
+        Area, on_delete=models.PROTECT, related_name="destination_requests"
+    )
+    location = models.ForeignKey(
+        Location,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="destination_requests",
+    )
+    address = models.CharField(max_length=255, blank=True)
+    latitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("-90")), MaxValueValidator(Decimal("90"))],
+    )
+    longitude = models.DecimalField(
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("-180")), MaxValueValidator(Decimal("180"))],
+    )
+    photo = models.ImageField(upload_to="destination_requests/", null=True, blank=True)
+    estimated_fare_riel = models.PositiveIntegerField(
+        null=True, blank=True, validators=[MinValueValidator(1)]
+    )
+    estimated_duration_minutes = models.PositiveSmallIntegerField(
+        default=120, validators=[MinValueValidator(15), MaxValueValidator(720)]
+    )
+    driver_note = models.CharField(max_length=400, blank=True)
+
+    status = models.CharField(
+        max_length=15, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    resolution_type = models.CharField(
+        max_length=20,
+        choices=ResolutionType.choices,
+        blank=True,
+        default=ResolutionType.UNRESOLVED,
+    )
+    resolved_destination = models.ForeignKey(
+        Destination,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="originating_requests",
+    )
+    approved_overrides = models.JSONField(default=dict, blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_destination_requests",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["status", "-created_at"]),
+            models.Index(fields=["driver", "status"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                F("driver"),
+                Lower("name_en"),
+                condition=Q(status="pending"),
+                name="unique_pending_dest_req_per_driver_name",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    Q(latitude__isnull=True, longitude__isnull=True)
+                    | Q(latitude__isnull=False, longitude__isnull=False)
+                ),
+                name="dest_req_coords_both_or_neither",
+            ),
+            models.CheckConstraint(
+                condition=Q(latitude__isnull=True)
+                | Q(latitude__gte=Decimal("-90"), latitude__lte=Decimal("90")),
+                name="dest_req_lat_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(longitude__isnull=True)
+                | Q(longitude__gte=Decimal("-180"), longitude__lte=Decimal("180")),
+                name="dest_req_lng_range",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    estimated_duration_minutes__gte=15,
+                    estimated_duration_minutes__lte=720,
+                ),
+                name="dest_req_duration_15_to_720",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.name_en} by {self.driver.display_name} ({self.status})"
 
 
 class DriverBlockedSlot(models.Model):

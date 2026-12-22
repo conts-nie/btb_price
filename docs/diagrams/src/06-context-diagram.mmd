@@ -3,21 +3,24 @@ flowchart LR
     C["Contributor (registered user)"]
     M["Moderator / Admin"]
     T["Telegram Bot"]
-    D["Tuk-tuk Driver (mobile app)"]
+    D["Tuk-tuk Driver (web and mobile app)"]
 
     S(("0. BTB Price Guide System"))
 
     V -->|"browse and search requests"| S
-    S -->|"item prices, fair-price verdict, banners"| V
+    S -->|"item prices, fair-price verdict, banners, destinations"| V
 
-    C -->|"registration, login, profile, price submissions, ratings, likes, comments, confirmations"| S
-    S -->|"account info, my submissions, notifications, review results"| C
+    C -->|"registration, login, profile, price submissions, ratings, likes, comments, confirmations, booking requests"| S
+    S -->|"account info, my submissions, notifications, review results, booking status"| C
 
-    M -->|"item, category, unit, area, location, banner CRUD; review decisions; user activation"| S
-    S -->|"dashboard stats, review queue, user and price history lists"| M
+    M -->|"item, category, unit, area, location, banner, destination CRUD; price review decisions; user activation; driver and destination-request decisions"| S
+    S -->|"dashboard stats, review queue, user and price history lists, pending destination requests"| M
 
     S -->|"phone verification token and code request"| T
     T -->|"verified phone contact and Telegram ID"| S
 
-    D -->|"driver application, bookings handling"| S
-    S -->|"approval status, booking requests"| D
+    D -->|"driver application, routes with own fare and duration, NEW destination requests, blocked slots, booking replies, language"| S
+    S -->|"approval status, booking requests, NEW destination request result, route version"| D
+
+    classDef new fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#064e3b;
+    class D new;

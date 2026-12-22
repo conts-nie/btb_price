@@ -1,3 +1,4 @@
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -93,7 +94,10 @@ class NotificationsScreenState extends State<NotificationsScreen> {
     }
 
     if (!mounted) return;
-    if (item.kind == 'driver_reviewed') {
+    if (
+      item.kind == 'driver_reviewed' ||
+      item.kind == 'destination_request_reviewed'
+    ) {
       await widget.auth.refreshProfile();
       return;
     }
@@ -122,6 +126,8 @@ class NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.timer_off_outlined;
       case 'driver_reviewed':
         return Icons.verified_user_outlined;
+      case 'destination_request_reviewed':
+        return Icons.add_location_alt_outlined;
       default:
         return Icons.notifications_none;
     }
@@ -129,17 +135,25 @@ class NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(l10n.notificationsTitle, overflow: TextOverflow.ellipsis),
         actions: [
           if (_unread > 0)
             TextButton(
               onPressed: _markingAll ? null : _markAllRead,
-              child: const Text('Mark all read'),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Text(
+                  l10n.notificationsMarkAllRead,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: l10n.commonRefresh,
             icon: const Icon(Icons.refresh),
             onPressed: _loading ? null : reload,
           ),
@@ -166,14 +180,14 @@ class NotificationsScreenState extends State<NotificationsScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'No notifications yet',
+                          l10n.notificationsEmptyTitle,
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'New booking requests, confirmations, and cancellations will appear here.',
+                          l10n.notificationsEmptySubtitle,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: Colors.grey.shade600,
@@ -223,7 +237,7 @@ class NotificationsScreenState extends State<NotificationsScreen> {
                                 ],
                                 const SizedBox(height: 4),
                                 Text(
-                                  relativeTime(item.createdAt),
+                                  relativeTime(item.createdAt, l10n),
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.grey.shade600,

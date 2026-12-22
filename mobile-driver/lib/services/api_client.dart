@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -12,11 +14,13 @@ class ApiException implements Exception {
     this.message, {
     this.statusCode,
     this.fieldErrors = const {},
+    this.body,
   });
 
   final String message;
   final int? statusCode;
   final Map<String, String> fieldErrors;
+  final Map<String, dynamic>? body;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isNotFound => statusCode == 404;
@@ -24,6 +28,13 @@ class ApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class _RawApiResponse {
+  const _RawApiResponse(this.data, this.headers);
+
+  final dynamic data;
+  final Map<String, String> headers;
 }
 
 /// HTTP client for the shared BTB Price Guide Django REST API.
@@ -36,19 +47,32 @@ class ApiClient {
     String? token,
     http.Client? httpClient,
     this.onUnauthorized,
+    String Function()? languageCode,
     this.timeout = const Duration(seconds: 20),
   }) : _baseUrl = AppConfig.normalizeBaseUrl(baseUrl),
        _token = token,
-       _http = httpClient ?? http.Client();
+       _http = httpClient ?? http.Client(),
+       _languageCode = languageCode ?? _defaultLanguageCode;
+
+  static String _defaultLanguageCode() => 'en';
 
   String _baseUrl;
   String? _token;
   final http.Client _http;
   final void Function()? onUnauthorized;
+  final String Function() _languageCode;
   final Duration timeout;
 
   String get baseUrl => _baseUrl;
   String? get token => _token;
+
+  String get activeLanguageCode {
+    final code = _languageCode().trim().toLowerCase();
+    return (code == 'km' || code == 'en') ? code : 'en';
+  }
+
+  AppLocalizations get _l10n =>
+      lookupAppLocalizations(Locale(activeLanguageCode));
 
   void updateConfig({String? baseUrl, String? token, bool clearToken = false}) {
     if (baseUrl != null) {
@@ -69,7 +93,10 @@ class ApiClient {
   }
 
   Map<String, String> _headers({bool auth = true, bool jsonBody = false}) {
-    final headers = <String, String>{'Accept': 'application/json'};
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Accept-Language': activeLanguageCode,
+    };
     if (jsonBody) {
       headers['Content-Type'] = 'application/json';
     }
@@ -79,7 +106,7 @@ class ApiClient {
     return headers;
   }
 
-  Future<dynamic> _send(
+  Future<_RawApiResponse> _sendRaw(
     Future<http.Response> Function() request, {
     required bool auth,
   }) async {
@@ -87,16 +114,14 @@ class ApiClient {
     try {
       response = await request().timeout(timeout);
     } on TimeoutException {
-      throw ApiException(
-        'Request timed out. Check that the server at $_baseUrl is reachable.',
-      );
+      throw ApiException(_l10n.errorRequestTimedOut(_baseUrl));
     } on Exception {
-      throw ApiException(
-        'Could not reach the server at $_baseUrl. Make sure Django is running and the Server URL is correct.',
-      );
+      throw ApiException(_l10n.errorServerUnreachable(_baseUrl));
     }
 
-    if (response.statusCode == 204) return null;
+    if (response.statusCode == 204) {
+      return _RawApiResponse(null, response.headers);
+    }
 
     dynamic decoded;
     if (response.bodyBytes.isNotEmpty) {
@@ -109,14 +134,22 @@ class ApiClient {
     }
 
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return decoded;
+      return _RawApiResponse(decoded, response.headers);
     }
 
     if (response.statusCode == 401 && auth) {
       onUnauthorized?.call();
     }
 
-    throw parseApiError(response.statusCode, decoded);
+    throw parseApiError(response.statusCode, decoded, l10n: _l10n);
+  }
+
+  Future<dynamic> _send(
+    Future<http.Response> Function() request, {
+    required bool auth,
+  }) async {
+    final res = await _sendRaw(request, auth: auth);
+    return res.data;
   }
 
   Future<dynamic> _sendMultipart(http.MultipartRequest request) async {
@@ -124,13 +157,9 @@ class ApiClient {
     try {
       streamed = await _http.send(request).timeout(timeout);
     } on TimeoutException {
-      throw ApiException(
-        'Upload timed out. Check your connection and try a smaller image.',
-      );
+      throw ApiException(_l10n.errorUploadTimedOut);
     } on Exception {
-      throw ApiException(
-        'Could not reach the server at $_baseUrl. Make sure Django is running and the Server URL is correct.',
-      );
+      throw ApiException(_l10n.errorServerUnreachable(_baseUrl));
     }
     final response = await http.Response.fromStream(streamed);
     if (response.statusCode == 204) return null;
@@ -153,11 +182,16 @@ class ApiClient {
       onUnauthorized?.call();
     }
 
-    throw parseApiError(response.statusCode, decoded);
+    throw parseApiError(response.statusCode, decoded, l10n: _l10n);
   }
 
   /// Extracts a human-readable message and per-field errors from a DRF payload.
-  static ApiException parseApiError(int statusCode, dynamic body) {
+  static ApiException parseApiError(
+    int statusCode,
+    dynamic body, {
+    AppLocalizations? l10n,
+  }) {
+    final strings = l10n ?? lookupAppLocalizations(const Locale('en'));
     final fieldErrors = <String, String>{};
     String? message;
 
@@ -188,15 +222,16 @@ class ApiClient {
     }
 
     if (statusCode == 429 && message == null) {
-      message = 'Too many attempts. Please wait a moment and try again.';
+      message = strings.errorTooManyAttempts;
     } else if (statusCode == 401 && message == null) {
-      message = 'Your session expired. Please log in again.';
+      message = strings.errorSessionExpired;
     }
 
     return ApiException(
-      message ?? 'Request failed (HTTP $statusCode).',
+      message ?? strings.errorHttpFailed(statusCode),
       statusCode: statusCode,
       fieldErrors: fieldErrors,
+      body: body is Map<String, dynamic> ? body : null,
     );
   }
 
@@ -307,6 +342,18 @@ class ApiClient {
   Future<UserModel> getMe() async {
     final data = await _send(
       () => _http.get(_uri('/api/auth/me/'), headers: _headers(auth: true)),
+      auth: true,
+    );
+    return UserModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<UserModel> updateMyLanguage(String code) async {
+    final data = await _send(
+      () => _http.patch(
+        _uri('/api/auth/me/'),
+        headers: _headers(auth: true, jsonBody: true),
+        body: jsonEncode({'language': code}),
+      ),
       auth: true,
     );
     return UserModel.fromJson(data as Map<String, dynamic>);
@@ -499,24 +546,135 @@ class ApiClient {
         .toList();
   }
 
-  Future<List<DriverDestinationModel>> setDriverDestinations(
-    List<DriverDestinationInput> entries,
-  ) async {
+  Future<List<AreaModel>> getAreas() async {
     final data = await _send(
-      () => _http.put(
-        _uri('/api/bookings/driver/destinations/'),
-        headers: _headers(auth: true, jsonBody: true),
-        body: jsonEncode({
-          'destinations': entries.map((e) => e.toJson()).toList(),
-        }),
+      () => _http.get(
+        _uri('/api/catalog/areas/'),
+        headers: _headers(auth: false),
+      ),
+      auth: false,
+    );
+    final list = data is List ? data : <dynamic>[];
+    return list
+        .whereType<Map<String, dynamic>>()
+        .map(AreaModel.fromJson)
+        .toList();
+  }
+
+  Future<List<DestinationRequestModel>> getMyDestinationRequests({
+    String? status,
+  }) async {
+    final query = (status != null && status.isNotEmpty)
+        ? {'status': status}
+        : null;
+    final data = await _send(
+      () => _http.get(
+        _uri('/api/bookings/driver/destination-requests/', query),
+        headers: _headers(auth: true),
       ),
       auth: true,
     );
     final list = data is List ? data : <dynamic>[];
     return list
         .whereType<Map<String, dynamic>>()
-        .map(DriverDestinationModel.fromJson)
+        .map(DestinationRequestModel.fromJson)
         .toList();
+  }
+
+  Future<DestinationRequestModel> createDestinationRequest({
+    required String nameEn,
+    required int areaId,
+    required String address,
+    required int estimatedDurationMinutes,
+    required String estimatedPriceUsd,
+    String nameKm = '',
+    String descriptionEn = '',
+    String driverNote = '',
+    UploadFile? photo,
+  }) async {
+    if (photo != null) {
+      final request = http.MultipartRequest(
+        'POST',
+        _uri('/api/bookings/driver/destination-requests/'),
+      );
+      request.headers.addAll(_headers(auth: true));
+      request.fields.addAll({
+        'name_en': nameEn,
+        'name_km': nameKm,
+        'area': areaId.toString(),
+        'address': address,
+        'estimated_duration_minutes': estimatedDurationMinutes.toString(),
+        'estimated_price_usd': estimatedPriceUsd,
+        'description_en': descriptionEn,
+        'driver_note': driverNote,
+      });
+      _attachImage(request, 'photo', photo);
+      final data = await _sendMultipart(request);
+      return DestinationRequestModel.fromJson(data as Map<String, dynamic>);
+    }
+
+    final payload = <String, dynamic>{
+      'name_en': nameEn,
+      'name_km': nameKm,
+      'area': areaId,
+      'address': address,
+      'estimated_duration_minutes': estimatedDurationMinutes,
+      'estimated_price_usd': estimatedPriceUsd,
+      'description_en': descriptionEn,
+      'driver_note': driverNote,
+    };
+
+    final data = await _send(
+      () => _http.post(
+        _uri('/api/bookings/driver/destination-requests/'),
+        headers: _headers(auth: true, jsonBody: true),
+        body: jsonEncode(payload),
+      ),
+      auth: true,
+    );
+    return DestinationRequestModel.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<void> deleteDestinationRequest(int id) async {
+    await _send(
+      () => _http.delete(
+        _uri('/api/bookings/driver/destination-requests/$id/'),
+        headers: _headers(auth: true),
+      ),
+      auth: true,
+    );
+  }
+
+  Future<DriverDestinationsSaveResult> setDriverDestinations(
+    List<DriverDestinationInput> entries, {
+    int? expectedVersion,
+  }) async {
+    final payload = <String, dynamic>{
+      'destinations': entries.map((e) => e.toJson()).toList(),
+    };
+    if (expectedVersion != null) {
+      payload['expected_version'] = expectedVersion;
+    }
+    final res = await _sendRaw(
+      () => _http.put(
+        _uri('/api/bookings/driver/destinations/'),
+        headers: _headers(auth: true, jsonBody: true),
+        body: jsonEncode(payload),
+      ),
+      auth: true,
+    );
+    final list = res.data is List ? res.data as List : <dynamic>[];
+    final headerVer = int.tryParse(
+      res.headers['x-destinations-version'] ?? '',
+    );
+    return DriverDestinationsSaveResult(
+      destinations: list
+          .whereType<Map<String, dynamic>>()
+          .map(DriverDestinationModel.fromJson)
+          .toList(),
+      destinationsVersion:
+          headerVer ?? (expectedVersion != null ? expectedVersion + 1 : null),
+    );
   }
 
   Future<List<BlockedSlotModel>> getBlockedSlots() async {

@@ -1,0 +1,118 @@
+erDiagram
+    USER {
+        int id PK
+        string username UK
+        string role "contributor, driver, admin"
+        bool phone_verified
+    }
+    NOTIFICATION {
+        int id PK
+        int recipient_id FK
+        string kind "NEW destination_requested, destination_request_reviewed"
+        bool is_read
+    }
+    AREA {
+        int id PK
+        string name UK
+    }
+    LOCATION {
+        int id PK
+        int area_id FK
+        string name
+        bool is_approved
+    }
+    DESTINATION {
+        int id PK
+        int area_id FK
+        int location_id FK "nullable"
+        string name_en "unique, case-insensitive"
+        string name_km "unique if not blank"
+        string address "NEW"
+        decimal latitude "NEW nullable"
+        decimal longitude "NEW nullable"
+        int estimated_duration_minutes
+        int suggested_fare_riel
+        bool is_active
+        datetime updated_at "NEW"
+    }
+    DRIVER_PROFILE {
+        int id PK
+        int user_id FK "one-to-one"
+        int reviewed_by_id FK "nullable"
+        string display_name
+        string vehicle_plate
+        string approval_status "pending, approved, rejected, suspended"
+        bool is_accepting_bookings
+        int destinations_version "NEW route sync counter"
+    }
+    DRIVER_DESTINATION {
+        int id PK
+        int driver_id FK
+        int destination_id FK
+        int default_fare_riel
+        int estimated_duration_minutes "NEW 15 to 720"
+    }
+    DESTINATION_REQUEST {
+        int id PK "NEW table"
+        int driver_id FK
+        int area_id FK
+        int location_id FK "nullable"
+        int resolved_destination_id FK "nullable"
+        int reviewed_by_id FK "nullable"
+        string name_en
+        string name_km
+        string address
+        decimal latitude
+        decimal longitude
+        int estimated_fare_riel
+        int estimated_duration_minutes "15 to 720"
+        string driver_note
+        string status "pending, approved, rejected"
+        string resolution_type "created_new or linked_existing"
+        json approved_overrides
+        text review_note
+        datetime reviewed_at
+    }
+    DRIVER_BLOCKED_SLOT {
+        int id PK
+        int driver_id FK
+        datetime start_at
+        datetime end_at
+    }
+    BOOKING {
+        int id PK
+        int visitor_id FK
+        int driver_id FK
+        int destination_id FK
+        int pickup_area_id FK
+        date travel_date
+        time pickup_time
+        datetime start_at
+        datetime end_at
+        int passenger_count
+        string status "pending, accepted, rejected, confirmed, cancelled, completed, expired"
+        int quoted_fare_riel
+        int agreed_fare_riel
+        datetime expires_at
+    }
+
+    USER ||--o| DRIVER_PROFILE : "has"
+    USER |o--o{ DRIVER_PROFILE : "reviews"
+    USER ||--o{ NOTIFICATION : "receives"
+    USER ||--o{ BOOKING : "requests as visitor"
+    USER |o--o{ DESTINATION_REQUEST : "reviews"
+
+    AREA ||--o{ LOCATION : "groups"
+    AREA ||--o{ DESTINATION : "contains"
+    AREA ||--o{ DESTINATION_REQUEST : "suggested in"
+    AREA ||--o{ BOOKING : "pickup area"
+    LOCATION |o--o{ DESTINATION : "marks"
+    LOCATION |o--o{ DESTINATION_REQUEST : "linked place"
+
+    DRIVER_PROFILE ||--o{ DRIVER_DESTINATION : "serves"
+    DESTINATION ||--o{ DRIVER_DESTINATION : "served by"
+    DRIVER_PROFILE ||--o{ DESTINATION_REQUEST : "suggests"
+    DESTINATION |o--o{ DESTINATION_REQUEST : "resolved to"
+    DRIVER_PROFILE ||--o{ DRIVER_BLOCKED_SLOT : "blocks"
+    DRIVER_PROFILE ||--o{ BOOKING : "assigned"
+    DESTINATION ||--o{ BOOKING : "goes to"

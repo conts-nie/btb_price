@@ -357,7 +357,7 @@ export function HomePage() {
                 }
               />
             ) : (
-              <div className="grid items-start gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {(data.popular_items || []).map((item) => (
                   <ItemCard key={item.id} item={item} onRated={handleItemRated} />
                 ))}
@@ -378,7 +378,7 @@ export function HomePage() {
                   </Link>
                 </Button>
               </div>
-              <div className="grid items-start gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {data.top_rated_items.map((item) => (
                   <ItemCard key={item.id} item={item} onRated={handleItemRated} />
                 ))}

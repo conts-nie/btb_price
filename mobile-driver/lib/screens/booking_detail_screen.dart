@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -88,15 +89,17 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     final uri = Uri(scheme: 'tel', path: cleaned);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
+      final l10n = AppLocalizations.of(context);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Phone number: $phone')));
+      ).showSnackBar(SnackBar(content: Text(l10n.bookingPhoneFallback(phone))));
     }
   }
 
   Future<void> _accept() async {
     final booking = _booking;
     if (booking == null) return;
+    final l10n = AppLocalizations.of(context);
     final defaultFare = widget.auth.driverProfile?.defaultFareForDestination(
       booking.destinationId,
     );
@@ -110,7 +113,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Accept & Quote Fare'),
+          title: Text(l10n.bookingAcceptDialogTitle),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -119,7 +122,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
-                  labelText: 'Quoted fare (KHR / ៛) *',
+                  labelText: l10n.bookingQuotedFareLabel,
                   hintText: '40000',
                   errorText: fareError,
                 ),
@@ -129,9 +132,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                 controller: noteController,
                 maxLines: 2,
                 maxLength: 400,
-                decoration: const InputDecoration(
-                  labelText: 'Note to passenger (optional)',
-                  hintText: 'I will wait at the hotel lobby.',
+                decoration: InputDecoration(
+                  labelText: l10n.bookingNoteToPassengerLabel,
+                  hintText: l10n.bookingNoteToPassengerHint,
                 ),
               ),
             ],
@@ -139,20 +142,18 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(l10n.commonCancel),
             ),
             FilledButton(
               onPressed: () {
                 final fare = int.tryParse(fareController.text.trim());
                 if (fare == null || fare < 1 || fare > 10000000) {
-                  setLocal(
-                    () => fareError = 'Enter a fare between 1 and 10,000,000៛.',
-                  );
+                  setLocal(() => fareError = l10n.bookingFareRangeError);
                   return;
                 }
                 Navigator.of(context).pop((fare, noteController.text.trim()));
               },
-              child: const Text('Send quote'),
+              child: Text(l10n.bookingSendQuoteButton),
             ),
           ],
         ),
@@ -168,62 +169,70 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         quotedFareRiel: result.$1,
         driverNote: result.$2,
       ),
-      successMessage: 'Quote sent! Waiting for the passenger to confirm.',
+      successMessage: l10n.bookingQuoteSentSnackbar,
     );
   }
 
   Future<void> _reject() async {
     final booking = _booking;
     if (booking == null) return;
+    final l10n = AppLocalizations.of(context);
     final reason = await _promptReason(
-      title: 'Reject booking request?',
-      label: 'Reason (optional)',
-      hint: 'e.g. Another trip overlaps',
-      confirmLabel: 'Reject request',
+      title: l10n.bookingRejectDialogTitle,
+      label: l10n.bookingReasonOptionalLabel,
+      hint: l10n.bookingRejectReasonHint,
+      confirmLabel: l10n.bookingRejectConfirmButton,
       destructive: true,
     );
     if (reason == null) return;
     await _runAction(
       () => widget.auth.api.rejectBooking(booking.id, reason: reason),
-      successMessage: 'Booking request rejected.',
+      successMessage: l10n.bookingRejectedSnackbar,
     );
   }
 
   Future<void> _cancel() async {
     final booking = _booking;
     if (booking == null) return;
+    final l10n = AppLocalizations.of(context);
     final reason = await _promptReason(
-      title: 'Cancel this booking?',
-      label: 'Cancellation reason (optional)',
-      hint: 'e.g. Vehicle issue',
-      confirmLabel: 'Cancel booking',
+      title: l10n.bookingCancelDialogTitle,
+      label: l10n.bookingCancelReasonLabel,
+      hint: l10n.bookingCancelReasonHint,
+      confirmLabel: l10n.bookingCancelConfirmButton,
       destructive: true,
     );
     if (reason == null) return;
     await _runAction(
       () => widget.auth.api.cancelBooking(booking.id, reason: reason),
-      successMessage: 'Booking cancelled.',
+      successMessage: l10n.bookingCancelledSnackbar,
     );
   }
 
   Future<void> _complete() async {
     final booking = _booking;
     if (booking == null) return;
+    final l10n = AppLocalizations.of(context);
+    final destinationName = pickName(
+      context,
+      booking.destinationNameEn,
+      booking.destinationNameKm,
+    );
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Mark trip completed?'),
+        title: Text(l10n.bookingCompleteDialogTitle),
         content: Text(
-          'Confirm that you completed the trip to ${booking.destinationNameEn} with ${booking.visitorName}.',
+          l10n.bookingCompleteDialogBody(destinationName, booking.visitorName),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Not yet'),
+            child: Text(l10n.bookingNotYetButton),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Mark completed'),
+            child: Text(l10n.bookingMarkCompletedButton),
           ),
         ],
       ),
@@ -231,7 +240,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     if (confirmed != true) return;
     await _runAction(
       () => widget.auth.api.completeBooking(booking.id),
-      successMessage: 'Trip marked as completed.',
+      successMessage: l10n.bookingCompletedSnackbar,
     );
   }
 
@@ -242,6 +251,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     required String confirmLabel,
     bool destructive = false,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     final result = await showDialog<String>(
       context: context,
@@ -256,7 +266,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Back'),
+            child: Text(l10n.commonBack),
           ),
           FilledButton(
             style: destructive
@@ -304,9 +314,31 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     }
   }
 
+  String _roleLabel(String role, AppLocalizations l10n) {
+    switch (role.toLowerCase()) {
+      case 'visitor':
+        return l10n.bookingRoleVisitor;
+      case 'driver':
+        return l10n.bookingRoleDriver;
+      case 'admin':
+        return l10n.bookingRoleAdmin;
+      default:
+        return role;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final booking = _booking;
+    final secondaryDestName = booking == null
+        ? null
+        : pickSecondaryName(
+            context,
+            booking.destinationNameEn,
+            booking.destinationNameKm,
+          );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -314,11 +346,14 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Booking #${widget.bookingId}'),
+          title: Text(
+            l10n.bookingDetailTitle(widget.bookingId),
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: [
             IconButton(
               icon: const Icon(Icons.refresh),
-              tooltip: 'Refresh',
+              tooltip: l10n.commonRefresh,
               onPressed: _loading || _acting ? null : _load,
             ),
           ],
@@ -332,11 +367,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      InfoBanner(message: _error ?? 'Booking not found.'),
+                      InfoBanner(message: _error ?? l10n.bookingNotFound),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _load,
-                        child: const Text('Retry'),
+                        child: Text(l10n.commonRetry),
                       ),
                     ],
                   ),
@@ -366,7 +401,11 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        booking.destinationNameEn,
+                                        pickName(
+                                          context,
+                                          booking.destinationNameEn,
+                                          booking.destinationNameKm,
+                                        ),
                                         style: Theme.of(context)
                                             .textTheme
                                             .titleLarge
@@ -374,9 +413,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                               fontWeight: FontWeight.w800,
                                             ),
                                       ),
-                                      if (booking.destinationNameKm.isNotEmpty)
+                                      if (secondaryDestName != null)
                                         Text(
-                                          booking.destinationNameKm,
+                                          secondaryDestName,
                                           style: TextStyle(
                                             color: Colors.grey.shade600,
                                           ),
@@ -394,48 +433,60 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                               InfoBanner(
                                 tone: BannerTone.warning,
                                 message: booking.isPending
-                                    ? 'Respond within ${formatCountdown(booking.expiresAt)} before this request expires.'
-                                    : 'Waiting for passenger confirmation (${formatCountdown(booking.expiresAt)} left).',
+                                    ? l10n.bookingPendingExpiresBanner(
+                                        formatCountdown(
+                                          booking.expiresAt,
+                                          l10n,
+                                        ),
+                                      )
+                                    : l10n.bookingAcceptedExpiresBanner(
+                                        formatCountdown(
+                                          booking.expiresAt,
+                                          l10n,
+                                        ),
+                                      ),
                               ),
                             ],
                             const Divider(height: 24),
                             _DetailRow(
                               icon: Icons.calendar_today_outlined,
-                              label: 'Travel date',
+                              label: l10n.bookingTravelDateLabel,
                               value: booking.travelDate,
                             ),
                             _DetailRow(
                               icon: Icons.access_time_outlined,
-                              label: 'Pickup time',
+                              label: l10n.bookingPickupTimeLabel,
                               value:
-                                  '${formatTimeString(booking.pickupTime)} (${formatDurationMinutes(booking.durationMinutes)})',
+                                  '${formatTimeString(booking.pickupTime)} (${formatDurationMinutes(booking.durationMinutes, l10n)})',
                             ),
                             _DetailRow(
                               icon: Icons.place_outlined,
-                              label: 'Pickup location',
+                              label: l10n.bookingPickupLocationLabel,
                               value: booking.pickupAreaName.isNotEmpty
                                   ? '${booking.pickupLocation} (${booking.pickupAreaName})'
                                   : booking.pickupLocation,
                             ),
                             _DetailRow(
                               icon: Icons.person_outline,
-                              label: 'Passenger',
-                              value:
-                                  '${booking.visitorName} · ${booking.passengerCount} passenger(s)',
+                              label: l10n.bookingPassengerLabel,
+                              value: l10n.bookingPassengerSummary(
+                                booking.visitorName,
+                                booking.passengerCount,
+                              ),
                             ),
                             if (booking.displayFareRiel != null)
                               _DetailRow(
                                 icon: Icons.payments_outlined,
                                 label: booking.isConfirmed
-                                    ? 'Agreed fare'
-                                    : 'Quoted fare',
+                                    ? l10n.bookingAgreedFareLabel
+                                    : l10n.bookingQuotedFareRowLabel,
                                 value: formatRiel(booking.displayFareRiel),
                                 emphasize: true,
                               ),
                             if (booking.visitorMessage.isNotEmpty) ...[
                               const Divider(height: 20),
                               Text(
-                                'Passenger note',
+                                l10n.bookingPassengerNoteLabel,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -448,7 +499,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                             if (booking.driverNote.isNotEmpty) ...[
                               const Divider(height: 20),
                               Text(
-                                'Your note',
+                                l10n.bookingDriverNoteLabel,
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -464,11 +515,16 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                               InfoBanner(
                                 tone: BannerTone.info,
                                 title: booking.cancelledByRole.isNotEmpty
-                                    ? 'Cancelled by ${booking.cancelledByRole}'
-                                    : 'Cancellation note',
+                                    ? l10n.bookingCancelledBy(
+                                        _roleLabel(
+                                          booking.cancelledByRole,
+                                          l10n,
+                                        ),
+                                      )
+                                    : l10n.bookingCancellationNoteTitle,
                                 message: booking.cancellationReason.isNotEmpty
                                     ? booking.cancellationReason
-                                    : 'No reason provided.',
+                                    : l10n.bookingNoReasonProvided,
                               ),
                             ],
                           ],
@@ -493,9 +549,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Text(
-                                      'Passenger phone (confirmed)',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.bookingVisitorPhoneLabel,
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         color: Color(0xFF065F46),
                                       ),
@@ -511,6 +567,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                   ],
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               FilledButton.icon(
                                 style: FilledButton.styleFrom(
                                   backgroundColor: const Color(0xFF059669),
@@ -519,7 +576,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                 onPressed: () =>
                                     _callVisitor(booking.visitorPhone),
                                 icon: const Icon(Icons.call, size: 18),
-                                label: const Text('Call'),
+                                label: Text(l10n.bookingCallButton),
                               ),
                             ],
                           ),
@@ -527,10 +584,9 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       ),
                     ] else if (booking.isPending || booking.isAccepted) ...[
                       const SizedBox(height: 12),
-                      const InfoBanner(
+                      InfoBanner(
                         tone: BannerTone.info,
-                        message:
-                            'For privacy, the passenger’s phone number is revealed only after they confirm your booking.',
+                        message: l10n.bookingPhonePrivacyNotice,
                       ),
                     ],
                     const SizedBox(height: 18),
@@ -538,7 +594,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                       FilledButton.icon(
                         onPressed: _acting ? null : _accept,
                         icon: const Icon(Icons.check_circle_outline),
-                        label: const Text('Accept & Quote Fare'),
+                        label: Text(l10n.bookingActionAcceptQuote),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
@@ -547,7 +603,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                         ),
                         onPressed: _acting ? null : _reject,
                         icon: const Icon(Icons.close_rounded),
-                        label: const Text('Reject Request'),
+                        label: Text(l10n.bookingActionReject),
                       ),
                     ] else if (booking.isAccepted) ...[
                       OutlinedButton.icon(
@@ -556,13 +612,13 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                         ),
                         onPressed: _acting ? null : _cancel,
                         icon: const Icon(Icons.cancel_outlined),
-                        label: const Text('Cancel Booking'),
+                        label: Text(l10n.bookingActionCancel),
                       ),
                     ] else if (booking.isConfirmed) ...[
                       FilledButton.icon(
                         onPressed: _acting ? null : _complete,
                         icon: const Icon(Icons.flag_outlined),
-                        label: const Text('Mark Trip Completed'),
+                        label: Text(l10n.bookingActionComplete),
                       ),
                       const SizedBox(height: 10),
                       OutlinedButton.icon(
@@ -571,7 +627,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                         ),
                         onPressed: _acting ? null : _cancel,
                         icon: const Icon(Icons.cancel_outlined),
-                        label: const Text('Cancel Booking'),
+                        label: Text(l10n.bookingActionCancel),
                       ),
                     ],
                   ],

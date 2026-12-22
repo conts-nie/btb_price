@@ -32,5 +32,21 @@ urlpatterns = [
     path("manage/drivers/<int:pk>/suspend/", booking_views.ManageDriverSuspendView.as_view()),
     path("manage/destinations/", booking_views.ManageDestinationListCreateView.as_view()),
     path("manage/destinations/<int:pk>/", booking_views.ManageDestinationDetailView.as_view()),
+    path(
+        "manage/destination-requests/",
+        booking_views.ManageDestinationRequestListView.as_view(),
+    ),
+    path(
+        "manage/destination-requests/<int:pk>/",
+        booking_views.ManageDestinationRequestDetailView.as_view(),
+    ),
+    path(
+        "manage/destination-requests/<int:pk>/approve/",
+        booking_views.ManageDestinationRequestApproveView.as_view(),
+    ),
+    path(
+        "manage/destination-requests/<int:pk>/reject/",
+        booking_views.ManageDestinationRequestRejectView.as_view(),
+    ),
     path("manage/bookings/", booking_views.ManageBookingListView.as_view()),
 ]

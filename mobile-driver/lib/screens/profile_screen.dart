@@ -1,3 +1,4 @@
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -5,14 +6,21 @@ import '../config.dart';
 import '../models/models.dart';
 import '../services/api_client.dart';
 import '../services/auth_state.dart';
+import '../services/locale_controller.dart';
 import '../widgets/auth_image.dart';
 import '../widgets/error_banner.dart';
+import '../widgets/language_switcher.dart';
 import '../widgets/status_badge.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key, required this.auth});
+  const ProfileScreen({
+    super.key,
+    required this.auth,
+    this.localeController,
+  });
 
   final AuthState auth;
+  final LocaleController? localeController;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -66,13 +74,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (picked == null) return;
     final bytes = await picked.readAsBytes();
+    if (!mounted) return;
     if (bytes.length > AppConfig.maxImageBytes) {
-      if (mounted) {
-        setState(() => _error = 'Image must be 5 MB or smaller.');
-      }
+      final l10n = AppLocalizations.of(context);
+      setState(() => _error = l10n.commonImageTooLarge);
       return;
     }
-    if (!mounted) return;
     setState(() {
       _error = null;
       assign(
@@ -87,6 +94,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+    final l10n = AppLocalizations.of(context);
     setState(() {
       _saving = true;
       _error = null;
@@ -109,7 +117,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       widget.auth.setDriverProfile(updated);
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Driver profile updated.')));
+      ).showSnackBar(SnackBar(content: Text(l10n.profileUpdatedSnackbar)));
       setState(() {});
     } on ApiException catch (err) {
       if (!mounted) return;
@@ -123,21 +131,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _confirmLogout() async {
+    final l10n = AppLocalizations.of(context);
     final yes = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text(
-          'Your mobile token will be revoked. You can log back in anytime.',
-        ),
+        title: Text(l10n.profileLogoutDialogTitle),
+        content: Text(l10n.profileLogoutDialogBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.commonCancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Log out'),
+            child: Text(l10n.commonLogOut),
           ),
         ],
       ),
@@ -149,6 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final profile = widget.auth.driverProfile;
     final user = widget.auth.user;
     if (profile == null) {
@@ -156,7 +164,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Driver Profile')),
+      appBar: AppBar(
+        title: Text(l10n.profileTitle, overflow: TextOverflow.ellipsis),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -214,7 +224,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPressed: _saving
                         ? null
                         : () => _pickImage((f) => _newAvatar = f),
-                    child: const Text('Photo'),
+                    child: Text(l10n.profilePhotoButton),
                   ),
                 ],
               ),
@@ -234,7 +244,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Public listing details',
+                      l10n.profilePublicListingTitle,
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -244,31 +254,33 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       controller: _displayName,
                       enabled: !_saving,
                       decoration: InputDecoration(
-                        labelText: 'Display name *',
+                        labelText: l10n.profileDisplayNameLabel,
                         errorText: _fieldErrors['display_name'],
                       ),
-                      validator: (v) =>
-                          (v == null || v.trim().isEmpty) ? 'Required.' : null,
+                      validator: (v) => (v == null || v.trim().isEmpty)
+                          ? l10n.commonRequired
+                          : null,
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       initialValue: _vehicleType,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Vehicle type',
+                        labelText: l10n.profileVehicleTypeLabel,
                         errorText: _fieldErrors['vehicle_type'],
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'tuk_tuk',
-                          child: Text('Tuk-tuk'),
+                          child: Text(l10n.vehicleTukTuk),
                         ),
                         DropdownMenuItem(
                           value: 'passapp',
-                          child: Text('PassApp'),
+                          child: Text(l10n.vehiclePassApp),
                         ),
                         DropdownMenuItem(
                           value: 'remorque',
-                          child: Text('Remorque'),
+                          child: Text(l10n.vehicleRemorque),
                         ),
                       ],
                       onChanged: _saving
@@ -286,11 +298,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             controller: _vehiclePlate,
                             enabled: !_saving,
                             decoration: InputDecoration(
-                              labelText: 'License plate *',
+                              labelText: l10n.applyLicensePlateLabel,
                               errorText: _fieldErrors['vehicle_plate'],
                             ),
                             validator: (v) => (v == null || v.trim().isEmpty)
-                                ? 'Required.'
+                                ? l10n.commonRequired
                                 : null,
                           ),
                         ),
@@ -299,8 +311,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           flex: 2,
                           child: DropdownButtonFormField<int>(
                             initialValue: _maxPassengers,
+                            isExpanded: true,
                             decoration: InputDecoration(
-                              labelText: 'Max seats',
+                              labelText: l10n.profileMaxSeatsLabel,
                               errorText: _fieldErrors['max_passengers'],
                             ),
                             items: [1, 2, 3, 4, 5, 6]
@@ -327,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       controller: _languages,
                       enabled: !_saving,
                       decoration: InputDecoration(
-                        labelText: 'Languages spoken',
+                        labelText: l10n.applyLanguagesSpokenLabel,
                         errorText: _fieldErrors['languages_spoken'],
                       ),
                     ),
@@ -338,7 +351,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       maxLines: 3,
                       maxLength: 400,
                       decoration: InputDecoration(
-                        labelText: 'Short intro / bio',
+                        labelText: l10n.profileBioLabel,
                         errorText: _fieldErrors['bio'],
                       ),
                     ),
@@ -347,7 +360,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            'Vehicle photo',
+                            l10n.profileVehiclePhotoLabel,
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -360,7 +373,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ? null
                               : () => _pickImage((f) => _newVehiclePhoto = f),
                           icon: const Icon(Icons.photo_camera_outlined),
-                          label: const Text('Change'),
+                          label: Text(l10n.profileChangeButton),
                         ),
                       ],
                     ),
@@ -391,7 +404,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Save changes'),
+                          : Text(l10n.profileSaveChangesButton),
                     ),
                   ],
                 ),
@@ -403,21 +416,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
               leading: const Icon(Icons.lock_outline),
-              title: const Text('Private verification info'),
-              subtitle: const Text('Hidden from visitors (admin & you only)'),
+              title: Text(l10n.profilePrivateInfoTitle),
+              subtitle: Text(l10n.profilePrivateInfoSubtitle),
               childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
                 ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('National ID'),
+                  title: Text(l10n.applySummaryNationalId),
                   trailing: Text(profile.nationalIdNumber),
                 ),
                 if (profile.licenseNumber.isNotEmpty)
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Driver license'),
+                    title: Text(l10n.profileDriverLicenseLabel),
                     trailing: Text(profile.licenseNumber),
                   ),
                 if (profile.hasIdDocument && profile.idDocumentUrl != null) ...[
@@ -434,6 +447,53 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
+          if (widget.localeController != null) ...[
+            const SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(Icons.language),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.profileLanguageTitle,
+                                style: Theme.of(context).textTheme.titleSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.profileLanguageSubtitle,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: LanguageSwitcher(
+                        controller: widget.localeController!,
+                        compact: false,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
@@ -441,11 +501,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             onPressed: _loggingOut ? null : _confirmLogout,
             icon: const Icon(Icons.logout),
-            label: Text(_loggingOut ? 'Logging out…' : 'Log out'),
+            label: Text(
+              _loggingOut ? l10n.profileLoggingOut : l10n.commonLogOut,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Server: ${widget.auth.baseUrl}',
+            l10n.serverLabel(widget.auth.baseUrl),
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
           ),

@@ -298,3 +298,89 @@ def notify_booking_event(recipient_id, kind, title, message, booking, link_url="
         },
         link_url=link_url,
     )
+
+
+def notify_destination_request(dest_request):
+    """Notify all active moderators when an approved driver suggests a new destination."""
+    moderators = list(_active_moderators(exclude_user_id=dest_request.driver.user_id))
+    if not moderators:
+        return []
+    driver_name = dest_request.driver.display_name
+    records = [
+        Notification(
+            recipient=mod,
+            kind=Notification.Kind.DESTINATION_REQUESTED,
+            title="New destination suggestion",
+            message=f"{driver_name} suggested a new destination: {dest_request.name_en}."[:300],
+            metadata={
+                "destination_request_id": dest_request.pk,
+                "driver_id": dest_request.driver_id,
+                "driver_name": driver_name,
+                "name_en": dest_request.name_en,
+                "name_km": dest_request.name_km,
+            },
+            link_url="/manage/destinations?tab=requests",
+        )
+        for mod in moderators
+    ]
+    return Notification.objects.bulk_create(records)
+
+
+def mark_destination_request_notifications_read(request_id):
+    """Mark pending destination-request notifications read for all moderators once reviewed."""
+    return Notification.objects.filter(
+        kind=Notification.Kind.DESTINATION_REQUESTED,
+        is_read=False,
+        metadata__destination_request_id=request_id,
+    ).update(is_read=True, read_at=timezone.now())
+
+
+def notify_destination_request_reviewed(dest_request, reviewer, decision, reason=""):
+    """Notify the submitting driver when a moderator approves or rejects their suggestion."""
+    recipient_id = dest_request.driver.user_id if dest_request.driver_id else None
+    if not recipient_id:
+        return None
+
+    clean_reason = (reason or "").strip()
+    resolved_name = (
+        dest_request.resolved_destination.name_en
+        if dest_request.resolved_destination_id
+        else dest_request.name_en
+    )
+
+    if decision == "approved":
+        title = "Destination suggestion approved"
+        if (
+            dest_request.resolution_type == "linked_existing"
+            and dest_request.resolved_destination_id
+        ):
+            message = (
+                f'Your suggestion "{dest_request.name_en}" was approved and linked to '
+                f'"{resolved_name}". It is now in your routes.'
+            )
+        else:
+            message = f'"{resolved_name}" was approved and added to your routes.'
+        if clean_reason:
+            message = f"{message} Note: {clean_reason}"
+    else:
+        title = "Destination suggestion rejected"
+        suffix = f" Reason: {clean_reason}" if clean_reason else ""
+        message = f'Your destination suggestion "{dest_request.name_en}" was rejected.{suffix}'
+
+    return Notification.objects.create(
+        recipient_id=recipient_id,
+        kind=Notification.Kind.DESTINATION_REQUEST_REVIEWED,
+        title=title[:160],
+        message=message[:300],
+        metadata={
+            "destination_request_id": dest_request.pk,
+            "status": decision,
+            "resolution_type": dest_request.resolution_type or "",
+            "resolved_destination_id": dest_request.resolved_destination_id,
+            "name_en": dest_request.name_en,
+            "resolved_name_en": resolved_name,
+            "actor_username": reviewer.username if reviewer else "",
+            "reason": clean_reason,
+        },
+        link_url="/driver/destination-requests",
+    )

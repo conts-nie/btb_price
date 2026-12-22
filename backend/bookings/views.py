@@ -17,39 +17,57 @@ from accounts.notifications import notify_driver_application
 from accounts.permissions import IsApprovedDriver, IsModerator
 from web.api_views import ProtectedDeleteMixin
 
-from .models import Booking, Destination, DriverBlockedSlot, DriverDestination, DriverProfile
+from .models import (
+    Booking,
+    Destination,
+    DestinationRequest,
+    DriverBlockedSlot,
+    DriverDestination,
+    DriverProfile,
+)
 from .serializers import (
     AcceptBookingSerializer,
+    ApproveDestinationRequestSerializer,
     BookingSerializer,
     CreateBookingSerializer,
+    CreateDestinationRequestSerializer,
     DestinationSerializer,
     DriverApplySerializer,
     DriverBlockedSlotSerializer,
     DriverDestinationItemSerializer,
+    DriverDestinationRequestSerializer,
     DriverProfileUpdateSerializer,
+    ManageDestinationRequestSerializer,
     ManageDestinationSerializer,
     PrivateDriverProfileSerializer,
     PublicDriverSerializer,
     ReasonSerializer,
+    RejectDestinationRequestSerializer,
     RequiredReasonSerializer,
     SetDriverDestinationEntrySerializer,
 )
 from .services import (
     BookingPermissionError,
     BookingValidationError,
+    DestinationsVersionConflict,
     InvalidBookingTransition,
     PhoneNotVerifiedForBooking,
     SlotUnavailable,
     accept_booking,
+    approve_destination_request,
     build_booking_window,
     cancel_booking,
+    cancel_destination_request,
     complete_booking,
     confirm_booking,
     create_booking,
     drivers_availability_map,
     expire_stale_bookings,
     reject_booking,
+    reject_destination_request,
+    replace_driver_destinations,
     review_driver_profile,
+    submit_destination_request,
 )
 
 
@@ -178,10 +196,11 @@ class DestinationDriversView(APIView):
                     driver__approval_status=DriverProfile.ApprovalStatus.APPROVED,
                     driver__is_accepting_bookings=True,
                     driver__user__is_active=True,
-                ).values("driver_id", "default_fare_riel")
+                ).values("driver_id", "default_fare_riel", "estimated_duration_minutes")
             )
             driver_ids = [row["driver_id"] for row in links]
             fare_map = {row["driver_id"]: row["default_fare_riel"] for row in links}
+            duration_map = {row["driver_id"]: row["estimated_duration_minutes"] for row in links}
             availability_map = drivers_availability_map(driver_ids, start_at, end_at)
         else:
             links = list(
@@ -190,10 +209,11 @@ class DestinationDriversView(APIView):
                     driver__approval_status=DriverProfile.ApprovalStatus.APPROVED,
                     driver__is_accepting_bookings=True,
                     driver__user__is_active=True,
-                ).values("driver_id", "default_fare_riel")
+                ).values("driver_id", "default_fare_riel", "estimated_duration_minutes")
             )
             driver_ids = [row["driver_id"] for row in links]
             fare_map = {row["driver_id"]: row["default_fare_riel"] for row in links}
+            duration_map = {row["driver_id"]: row["estimated_duration_minutes"] for row in links}
 
         drivers = list(
             _approved_driver_queryset().filter(pk__in=driver_ids).order_by("display_name")
@@ -205,6 +225,7 @@ class DestinationDriversView(APIView):
                 context={
                     "request": request,
                     "fare_map": fare_map,
+                    "duration_map": duration_map,
                     "availability_map": availability_map,
                 },
             ).data
@@ -418,32 +439,51 @@ class DriverDestinationsView(APIView):
     permission_classes = [IsAuthenticated]
 
     def put(self, request):
-        profile = get_object_or_404(DriverProfile, user=request.user)
-        raw_items = request.data.get("destinations") if isinstance(request.data, dict) else request.data
+        expected_version = None
+        if isinstance(request.data, dict):
+            raw_items = request.data.get("destinations")
+            if raw_items is None:
+                return Response(
+                    {"destinations": ["This field is required."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if "expected_version" in request.data and request.data.get("expected_version") is not None:
+                raw_ver = request.data.get("expected_version")
+                if isinstance(raw_ver, bool) or not isinstance(raw_ver, int) or raw_ver < 0:
+                    return Response(
+                        {"expected_version": ["Expected a non-negative integer."]},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                expected_version = raw_ver
+        else:
+            raw_items = request.data
+
         serializer = SetDriverDestinationEntrySerializer(data=raw_items, many=True)
         serializer.is_valid(raise_exception=True)
 
-        seen = set()
-        entries = []
-        for row in serializer.validated_data:
-            dest = row["destination"]
-            if dest.pk in seen:
-                continue
-            seen.add(dest.pk)
-            entries.append(
-                DriverDestination(
-                    driver=profile,
-                    destination=dest,
-                    default_fare_riel=row.get("default_fare_riel"),
-                )
+        try:
+            saved, new_version = replace_driver_destinations(
+                request.user,
+                serializer.validated_data,
+                expected_version=expected_version,
             )
-        with transaction.atomic():
-            DriverDestination.objects.filter(driver=profile).delete()
-            if entries:
-                DriverDestination.objects.bulk_create(entries)
+        except DriverProfile.DoesNotExist:
+            raise Http404
+        except DestinationsVersionConflict as exc:
+            return Response(
+                {
+                    "detail": str(exc),
+                    "destinations_version": exc.current_version,
+                    "destinations": DriverDestinationItemSerializer(
+                        exc.current_destinations, many=True
+                    ).data,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
-        saved = DriverDestination.objects.filter(driver=profile).select_related("destination")
-        return Response(DriverDestinationItemSerializer(saved, many=True).data)
+        response = Response(DriverDestinationItemSerializer(saved, many=True).data)
+        response["X-Destinations-Version"] = str(new_version)
+        return response
 
 
 class DriverBlockedSlotListCreateView(generics.ListCreateAPIView):
@@ -466,6 +506,105 @@ class DriverBlockedSlotDeleteView(generics.DestroyAPIView):
     def get_queryset(self):
         profile = get_object_or_404(DriverProfile, user=self.request.user)
         return DriverBlockedSlot.objects.filter(driver=profile)
+
+
+class DriverDestinationRequestListCreateView(APIView):
+    """Approved drivers view their own destination suggestions and submit new pending requests."""
+
+    permission_classes = [IsApprovedDriver]
+
+    def get_throttles(self):
+        if self.request and self.request.method == "POST":
+            self.throttle_scope = "destination_request"
+            return [ScopedRateThrottle()]
+        return []
+
+    def get(self, request):
+        profile = request.user.driver_profile
+        qs = (
+            DestinationRequest.objects.filter(driver=profile)
+            .select_related("area", "location", "resolved_destination")
+            .order_by("-created_at", "-id")
+        )
+        status_param = (request.query_params.get("status") or "").strip().lower()
+        if status_param in DestinationRequest.Status.values:
+            qs = qs.filter(status=status_param)
+        return Response(
+            DriverDestinationRequestSerializer(
+                qs, many=True, context={"request": request}
+            ).data
+        )
+
+    def post(self, request):
+        serializer = CreateDestinationRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        try:
+            dest_request = submit_destination_request(
+                request.user,
+                name_en=data["name_en"],
+                name_km=data.get("name_km", ""),
+                area=data["area"],
+                location=data.get("location"),
+                address=data["address"],
+                latitude=data.get("latitude"),
+                longitude=data.get("longitude"),
+                estimated_duration_minutes=data["estimated_duration_minutes"],
+                estimated_fare_riel=data["estimated_fare_riel"],
+                description_en=data.get("description_en", ""),
+                description_km=data.get("description_km", ""),
+                driver_note=data.get("driver_note", ""),
+                photo=data.get("photo"),
+            )
+        except DriverProfile.DoesNotExist:
+            return Response(
+                {"detail": "Driver profile not found."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        except (BookingPermissionError, BookingValidationError) as exc:
+            return _map_booking_error(exc)
+
+        dest_request = (
+            DestinationRequest.objects.select_related("area", "location", "resolved_destination")
+            .get(pk=dest_request.pk)
+        )
+        return Response(
+            DriverDestinationRequestSerializer(
+                dest_request, context={"request": request}
+            ).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DriverDestinationRequestDetailView(APIView):
+    """Approved drivers inspect or withdraw (DELETE while pending) only their own request."""
+
+    permission_classes = [IsApprovedDriver]
+
+    def get(self, request, pk):
+        dest_request = get_object_or_404(
+            DestinationRequest.objects.select_related("area", "location", "resolved_destination"),
+            pk=pk,
+        )
+        if dest_request.driver_id != request.user.driver_profile.pk:
+            return Response(
+                {"detail": "You do not have permission to view this destination request."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return Response(
+            DriverDestinationRequestSerializer(
+                dest_request, context={"request": request}
+            ).data
+        )
+
+    def delete(self, request, pk):
+        try:
+            cancel_destination_request(pk, request.user)
+        except DestinationRequest.DoesNotExist:
+            raise Http404
+        except (BookingPermissionError, InvalidBookingTransition) as exc:
+            return _map_booking_error(exc)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DriverBookingsListView(generics.ListAPIView):
@@ -589,19 +728,203 @@ class ManageDriverSuspendView(ManageDriverReviewView):
     require_reason = True
 
 
+def _manage_destination_queryset():
+    return (
+        Destination.objects.select_related("area", "location")
+        .annotate(
+            driver_count=Count("driver_destinations", distinct=True),
+            booking_count=Count("bookings", distinct=True),
+        )
+        .order_by("name_en")
+    )
+
+
 class ManageDestinationListCreateView(generics.ListCreateAPIView):
     serializer_class = ManageDestinationSerializer
     permission_classes = [IsModerator]
     pagination_class = None
 
     def get_queryset(self):
-        return Destination.objects.select_related("area", "location").order_by("name_en")
+        qs = _manage_destination_queryset()
+        search = (self.request.query_params.get("search") or "").strip()[:100]
+        if search:
+            qs = qs.filter(Q(name_en__icontains=search) | Q(name_km__icontains=search))
+        area = (self.request.query_params.get("area") or "").strip()
+        if area.isdigit():
+            qs = qs.filter(area_id=int(area))
+        is_active = (self.request.query_params.get("is_active") or "").strip().lower()
+        if is_active in ("true", "1"):
+            qs = qs.filter(is_active=True)
+        elif is_active in ("false", "0"):
+            qs = qs.filter(is_active=False)
+        return qs
 
 
 class ManageDestinationDetailView(ProtectedDeleteMixin, generics.RetrieveUpdateDestroyAPIView):
-    queryset = Destination.objects.select_related("area", "location")
     serializer_class = ManageDestinationSerializer
     permission_classes = [IsModerator]
+
+    def get_queryset(self):
+        return _manage_destination_queryset()
+
+
+def _manage_destination_request_queryset():
+    return DestinationRequest.objects.select_related(
+        "driver",
+        "driver__user",
+        "area",
+        "location",
+        "resolved_destination",
+        "reviewed_by",
+    ).order_by("-created_at", "-id")
+
+
+class ManageDestinationRequestListView(APIView):
+    """Moderators list driver-submitted destination requests (?status=, ?search=, ?area=)."""
+
+    permission_classes = [IsModerator]
+
+    def get(self, request):
+        base_qs = _manage_destination_request_queryset()
+        counts = base_qs.aggregate(
+            all=Count("id"),
+            pending=Count("id", filter=Q(status=DestinationRequest.Status.PENDING)),
+            approved=Count("id", filter=Q(status=DestinationRequest.Status.APPROVED)),
+            rejected=Count("id", filter=Q(status=DestinationRequest.Status.REJECTED)),
+        )
+
+        qs = base_qs
+        status_param = (request.query_params.get("status") or "").strip().lower()
+        if status_param in DestinationRequest.Status.values:
+            qs = qs.filter(status=status_param)
+
+        search = (request.query_params.get("search") or "").strip()[:100]
+        if search:
+            qs = qs.filter(
+                Q(name_en__icontains=search)
+                | Q(name_km__icontains=search)
+                | Q(address__icontains=search)
+                | Q(driver__display_name__icontains=search)
+                | Q(driver__user__username__icontains=search)
+            )
+
+        area = (request.query_params.get("area") or "").strip()
+        if area.isdigit():
+            qs = qs.filter(area_id=int(area))
+
+        rows = list(qs)
+        all_destinations = (
+            list(Destination.objects.select_related("area", "location").all())
+            if any(r.status == DestinationRequest.Status.PENDING for r in rows)
+            else []
+        )
+        serializer = ManageDestinationRequestSerializer(
+            rows,
+            many=True,
+            context={"request": request, "all_destinations": all_destinations},
+        )
+        return Response({"counts": counts, "results": serializer.data})
+
+
+class ManageDestinationRequestDetailView(APIView):
+    """Moderators inspect a single driver destination request and its duplicate candidates."""
+
+    permission_classes = [IsModerator]
+
+    def get(self, request, pk):
+        dest_request = get_object_or_404(_manage_destination_request_queryset(), pk=pk)
+        all_destinations = (
+            list(Destination.objects.select_related("area", "location").all())
+            if dest_request.status == DestinationRequest.Status.PENDING
+            else []
+        )
+        return Response(
+            ManageDestinationRequestSerializer(
+                dest_request,
+                context={"request": request, "all_destinations": all_destinations},
+            ).data
+        )
+
+
+class ManageDestinationRequestApproveView(APIView):
+    """Moderators approve a pending destination request (creating a new Destination or linking existing)."""
+
+    permission_classes = [IsModerator]
+
+    _OVERRIDE_KEYS = (
+        "name_en",
+        "name_km",
+        "description_en",
+        "description_km",
+        "area",
+        "location",
+        "address",
+        "latitude",
+        "longitude",
+        "estimated_duration_minutes",
+        "suggested_fare_riel",
+        "is_active",
+        "photo",
+        "clear_photo",
+    )
+
+    def post(self, request, pk):
+        serializer = ApproveDestinationRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        mode = data.get("mode", "create_new")
+        overrides = {
+            key: data[key]
+            for key in self._OVERRIDE_KEYS
+            if key in data
+        }
+        try:
+            dest_request = approve_destination_request(
+                pk,
+                request.user,
+                mode=mode,
+                existing_destination=data.get("existing_destination"),
+                overrides=overrides,
+                review_note=data.get("review_note", ""),
+            )
+        except DestinationRequest.DoesNotExist:
+            raise Http404
+        except (BookingPermissionError, BookingValidationError, InvalidBookingTransition) as exc:
+            return _map_booking_error(exc)
+
+        dest_request = _manage_destination_request_queryset().get(pk=dest_request.pk)
+        return Response(
+            ManageDestinationRequestSerializer(
+                dest_request, context={"request": request, "all_destinations": []}
+            ).data
+        )
+
+
+class ManageDestinationRequestRejectView(APIView):
+    """Moderators reject a pending destination request with an optional reason for the driver."""
+
+    permission_classes = [IsModerator]
+
+    def post(self, request, pk):
+        serializer = RejectDestinationRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            dest_request = reject_destination_request(
+                pk,
+                request.user,
+                reason=serializer.get_clean_reason(),
+            )
+        except DestinationRequest.DoesNotExist:
+            raise Http404
+        except (BookingPermissionError, InvalidBookingTransition) as exc:
+            return _map_booking_error(exc)
+
+        dest_request = _manage_destination_request_queryset().get(pk=dest_request.pk)
+        return Response(
+            ManageDestinationRequestSerializer(
+                dest_request, context={"request": request, "all_destinations": []}
+            ).data
+        )
 
 
 class ManageBookingListView(generics.ListAPIView):

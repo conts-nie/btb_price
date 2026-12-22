@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../models/models.dart';
@@ -182,21 +183,25 @@ class _BookingsScreenState extends State<BookingsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final profile = widget.auth.driverProfile;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Bookings'),
+        title: Text(l10n.bookingsTitle, overflow: TextOverflow.ellipsis),
         actions: [
           if (profile != null && !profile.isAcceptingBookings)
-            const Padding(
-              padding: EdgeInsets.only(right: 4),
+            Padding(
+              padding: const EdgeInsets.only(right: 4),
               child: Chip(
-                label: Text('Paused', style: TextStyle(fontSize: 11)),
+                label: Text(
+                  l10n.bookingsPausedChip,
+                  style: const TextStyle(fontSize: 11),
+                ),
                 visualDensity: VisualDensity.compact,
               ),
             ),
           IconButton(
-            tooltip: 'Refresh',
+            tooltip: l10n.commonRefresh,
             icon: const Icon(Icons.refresh),
             onPressed: _loading ? null : () => _loadAll(),
           ),
@@ -207,19 +212,21 @@ class _BookingsScreenState extends State<BookingsScreen>
           tabAlignment: TabAlignment.start,
           tabs: [
             Tab(
-              text: _pendingCount > 0 ? 'Pending ($_pendingCount)' : 'Pending',
+              text: _pendingCount > 0
+                  ? l10n.bookingsTabPendingCount(_pendingCount)
+                  : l10n.bookingsTabPending,
             ),
             Tab(
               text: _accepted.isNotEmpty
-                  ? 'Accepted (${_accepted.length})'
-                  : 'Accepted',
+                  ? l10n.bookingsTabAcceptedCount(_accepted.length)
+                  : l10n.bookingsTabAccepted,
             ),
             Tab(
               text: _confirmed.isNotEmpty
-                  ? 'Confirmed (${_confirmed.length})'
-                  : 'Confirmed',
+                  ? l10n.bookingsTabConfirmedCount(_confirmed.length)
+                  : l10n.bookingsTabConfirmed,
             ),
-            const Tab(text: 'History'),
+            Tab(text: l10n.bookingsTabHistory),
           ],
         ),
       ),
@@ -238,29 +245,26 @@ class _BookingsScreenState extends State<BookingsScreen>
                     children: [
                       _BookingList(
                         items: _pending,
-                        emptyTitle: 'No new booking requests',
-                        emptySubtitle:
-                            'Pull down to refresh. New visitor requests appear here automatically.',
+                        emptyTitle: l10n.bookingsEmptyPendingTitle,
+                        emptySubtitle: l10n.bookingsEmptyPendingSubtitle,
                         onRefresh: _loadAll,
                         onTap: _openBooking,
                       ),
                       _BookingList(
                         items: _accepted,
-                        emptyTitle: 'No quotes waiting',
-                        emptySubtitle:
-                            'Accepted bookings waiting for the passenger to confirm appear here.',
+                        emptyTitle: l10n.bookingsEmptyAcceptedTitle,
+                        emptySubtitle: l10n.bookingsEmptyAcceptedSubtitle,
                         onRefresh: _loadAll,
                         onTap: _openBooking,
                       ),
                       _BookingList(
                         items: _confirmed,
-                        emptyTitle: 'No upcoming confirmed trips',
-                        emptySubtitle:
-                            'Once a passenger confirms your quote, the trip and their phone number appear here.',
+                        emptyTitle: l10n.bookingsEmptyConfirmedTitle,
+                        emptySubtitle: l10n.bookingsEmptyConfirmedSubtitle,
                         onRefresh: _loadAll,
                         onTap: _openBooking,
                       ),
-                      _buildHistoryTab(),
+                      _buildHistoryTab(l10n),
                     ],
                   ),
                 ),
@@ -269,13 +273,13 @@ class _BookingsScreenState extends State<BookingsScreen>
     );
   }
 
-  Widget _buildHistoryTab() {
-    const filters = [
-      ('', 'All'),
-      ('completed', 'Completed'),
-      ('cancelled', 'Cancelled'),
-      ('rejected', 'Rejected'),
-      ('expired', 'Expired'),
+  Widget _buildHistoryTab(AppLocalizations l10n) {
+    final filters = [
+      ('', l10n.bookingsFilterAll),
+      ('completed', l10n.statusCompleted),
+      ('cancelled', l10n.statusCancelled),
+      ('rejected', l10n.statusRejected),
+      ('expired', l10n.statusExpired),
     ];
     return Column(
       children: [
@@ -299,9 +303,8 @@ class _BookingsScreenState extends State<BookingsScreen>
         Expanded(
           child: _BookingList(
             items: _history,
-            emptyTitle: 'No past bookings yet',
-            emptySubtitle:
-                'Completed, cancelled, rejected, and expired trips are recorded here.',
+            emptyTitle: l10n.bookingsEmptyHistoryTitle,
+            emptySubtitle: l10n.bookingsEmptyHistorySubtitle,
             onRefresh: _loadAll,
             onTap: _openBooking,
             footer: _historyHasNext
@@ -313,7 +316,9 @@ class _BookingsScreenState extends State<BookingsScreen>
                             ? null
                             : _loadMoreHistory,
                         child: Text(
-                          _loadingMoreHistory ? 'Loading…' : 'Load more',
+                          _loadingMoreHistory
+                              ? l10n.bookingsLoadingMore
+                              : l10n.bookingsLoadMore,
                         ),
                       ),
                     ),
@@ -345,6 +350,7 @@ class _BookingList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     if (items.isEmpty) {
       return RefreshIndicator(
         onRefresh: onRefresh,
@@ -387,8 +393,14 @@ class _BookingList extends StatelessWidget {
         itemBuilder: (context, index) {
           if (footer != null && index == items.length) return footer!;
           final booking = items[index];
-          final countdown = (booking.isPending || booking.isAccepted)
-              ? formatCountdown(booking.expiresAt)
+          final now = DateTime.now();
+          final showCountdown =
+              (booking.isPending || booking.isAccepted) &&
+              booking.expiresAt != null;
+          final isExpired =
+              showCountdown && !booking.expiresAt!.isAfter(now);
+          final countdown = showCountdown
+              ? formatCountdown(booking.expiresAt, l10n, now: now)
               : '';
           return Card(
             clipBehavior: Clip.antiAlias,
@@ -400,10 +412,15 @@ class _BookingList extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
-                            booking.destinationNameEn,
+                            pickName(
+                              context,
+                              booking.destinationNameEn,
+                              booking.destinationNameKm,
+                            ),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -423,12 +440,14 @@ class _BookingList extends StatelessWidget {
                           color: Colors.grey.shade600,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          '${booking.travelDate} · ${formatTimeString(booking.pickupTime)} '
-                          '(${formatDurationMinutes(booking.durationMinutes)})',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            '${booking.travelDate} · ${formatTimeString(booking.pickupTime)} '
+                            '(${formatDurationMinutes(booking.durationMinutes, l10n)})',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ],
@@ -456,36 +475,45 @@ class _BookingList extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Text(
-                          '${booking.visitorName} · ${booking.passengerCount} pax',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                        const Spacer(),
-                        if (booking.displayFareRiel != null)
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
                           Text(
-                            formatRiel(booking.displayFareRiel),
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
+                            l10n.bookingsVisitorPax(
+                              booking.visitorName,
+                              booking.passengerCount,
                             ),
-                          )
-                        else if (countdown.isNotEmpty)
-                          Text(
-                            countdown == 'Expired'
-                                ? 'Expired'
-                                : 'Ends in $countdown',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFFB45309),
+                              color: Colors.grey.shade600,
                             ),
                           ),
-                      ],
+                          if (booking.displayFareRiel != null)
+                            Text(
+                              formatRiel(booking.displayFareRiel),
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          else if (countdown.isNotEmpty)
+                            Text(
+                              isExpired
+                                  ? l10n.countdownExpired
+                                  : l10n.bookingsEndsIn(countdown),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

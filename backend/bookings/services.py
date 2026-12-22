@@ -1,14 +1,31 @@
 from datetime import datetime, timedelta
+import math
+import os
+import re
 
 from django.conf import settings
-from django.db import transaction
-from django.db.models import Q
+from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
+from django.db.models import F, Q
 from django.utils import timezone
 
 from accounts.models import Notification
-from accounts.notifications import notify_booking_event, notify_driver_reviewed
+from accounts.notifications import (
+    mark_destination_request_notifications_read,
+    notify_booking_event,
+    notify_destination_request,
+    notify_destination_request_reviewed,
+    notify_driver_reviewed,
+)
 
-from .models import Booking, DriverBlockedSlot, DriverDestination, DriverProfile
+from .models import (
+    Booking,
+    Destination,
+    DestinationRequest,
+    DriverBlockedSlot,
+    DriverDestination,
+    DriverProfile,
+)
 
 Status = Booking.Status
 
@@ -44,6 +61,17 @@ class InvalidBookingTransition(BookingError):
 
 class BookingPermissionError(BookingError):
     """Caller is not allowed to act on this booking."""
+
+
+class DestinationsVersionConflict(BookingError):
+    """Driver attempted to save destinations using an outdated destinations_version."""
+
+    def __init__(self, current_version, current_destinations):
+        self.current_version = current_version
+        self.current_destinations = current_destinations
+        super().__init__(
+            "Your destination routes were updated elsewhere. Refresh and review your routes before saving again."
+        )
 
 
 def _buffer_delta():
@@ -221,12 +249,12 @@ def create_booking(
     if not destination.is_active:
         raise BookingValidationError("That destination is no longer available.")
 
-    duration = duration_minutes or destination.estimated_duration_minutes
     max_duration = getattr(settings, "BOOKING_MAX_DURATION_MINUTES", 720)
-    if not 15 <= duration <= max_duration:
+    if duration_minutes is not None and not 15 <= duration_minutes <= max_duration:
         raise BookingValidationError(f"Trip duration must be between 15 and {max_duration} minutes.")
 
-    start_at, end_at = build_booking_window(travel_date, pickup_time, duration)
+    initial_duration = duration_minutes or destination.estimated_duration_minutes
+    start_at, _ = build_booking_window(travel_date, pickup_time, initial_duration)
     now = timezone.now()
     if start_at < now + _min_notice():
         raise BookingValidationError(
@@ -246,8 +274,21 @@ def create_booking(
             raise BookingValidationError("You cannot book yourself as a driver.")
         if not driver.is_publicly_visible:
             raise InvalidBookingTransition("This driver is not currently accepting bookings.")
-        if not DriverDestination.objects.filter(driver=driver, destination=destination).exists():
+        driver_dest = DriverDestination.objects.filter(
+            driver=driver, destination=destination
+        ).first()
+        if driver_dest is None:
             raise BookingValidationError("This driver does not serve the selected destination.")
+        duration = (
+            duration_minutes
+            if duration_minutes is not None
+            else (driver_dest.estimated_duration_minutes or destination.estimated_duration_minutes)
+        )
+        if not 15 <= duration <= max_duration:
+            raise BookingValidationError(
+                f"Trip duration must be between 15 and {max_duration} minutes."
+            )
+        start_at, end_at = build_booking_window(travel_date, pickup_time, duration)
         if passenger_count < 1 or passenger_count > driver.max_passengers:
             raise BookingValidationError(
                 f"This driver can take at most {driver.max_passengers} passenger(s)."
@@ -567,3 +608,556 @@ def review_driver_profile(driver_id, reviewer, decision, reason=""):
         profile.save(update_fields=["approval_status", "reviewed_by", "reviewed_at", "review_note", "updated_at"])
         notify_driver_reviewed(profile, decision, reason=profile.review_note)
     return profile
+
+
+def replace_driver_destinations(driver_user, rows, *, expected_version=None):
+    """Atomically replace a driver's active destination links with optimistic version checks.
+
+    - Locks the DriverProfile row (`select_for_update`) to serialize concurrent edits.
+    - If `expected_version` is supplied and mismatches `profile.destinations_version`,
+      raises `DestinationsVersionConflict` carrying the fresh version and active links.
+    - Preserves links to temporarily inactive destinations instead of silently deleting them.
+    - Increments `destinations_version` on every successful update.
+    """
+    with transaction.atomic():
+        profile = DriverProfile.objects.select_for_update().get(user=driver_user)
+        if expected_version is not None and expected_version != profile.destinations_version:
+            current = list(
+                DriverDestination.objects.filter(
+                    driver=profile, destination__is_active=True
+                ).select_related("destination")
+            )
+            raise DestinationsVersionConflict(profile.destinations_version, current)
+
+        existing_durations = dict(
+            DriverDestination.objects.filter(
+                driver=profile, destination__is_active=True
+            ).values_list("destination_id", "estimated_duration_minutes")
+        )
+        seen = set()
+        entries = []
+        for row in rows:
+            dest = row["destination"]
+            if dest.pk in seen:
+                continue
+            seen.add(dest.pk)
+            if "estimated_duration_minutes" in row:
+                custom_duration = row["estimated_duration_minutes"]
+            else:
+                custom_duration = existing_durations.get(dest.pk)
+            entries.append(
+                DriverDestination(
+                    driver=profile,
+                    destination=dest,
+                    default_fare_riel=row.get("default_fare_riel"),
+                    estimated_duration_minutes=custom_duration,
+                )
+            )
+
+        DriverDestination.objects.filter(
+            driver=profile, destination__is_active=True
+        ).delete()
+        if entries:
+            DriverDestination.objects.bulk_create(entries)
+
+        DriverProfile.objects.filter(pk=profile.pk).update(
+            destinations_version=F("destinations_version") + 1
+        )
+        profile.refresh_from_db(fields=["destinations_version"])
+
+        saved = list(
+            DriverDestination.objects.filter(
+                driver=profile, destination__is_active=True
+            ).select_related("destination")
+        )
+        return saved, profile.destinations_version
+
+
+def submit_destination_request(
+    driver_user,
+    *,
+    name_en,
+    area,
+    address,
+    estimated_duration_minutes,
+    estimated_fare_riel,
+    name_km="",
+    description_en="",
+    description_km="",
+    driver_note="",
+    location=None,
+    latitude=None,
+    longitude=None,
+    photo=None,
+):
+    """Create a pending DestinationRequest for an approved driver with duplicate & cap checks."""
+    clean_name_en = " ".join((name_en or "").split())
+    clean_name_km = " ".join((name_km or "").split())
+    clean_address = " ".join((address or "").split())
+    if len(clean_name_en) < 2:
+        raise BookingValidationError("Enter a destination name (at least 2 characters).")
+    if len(clean_address) < 2:
+        raise BookingValidationError("Enter the destination location or address.")
+
+    max_pending = getattr(settings, "DESTINATION_REQUEST_MAX_PENDING_PER_DRIVER", 5)
+
+    with transaction.atomic():
+        profile = (
+            DriverProfile.objects.select_for_update()
+            .select_related("user")
+            .get(user=driver_user)
+        )
+        if (
+            profile.approval_status != DriverProfile.ApprovalStatus.APPROVED
+            or not profile.user.is_active
+        ):
+            raise BookingPermissionError(
+                "Only approved, active drivers can submit destination requests."
+            )
+
+        existing_dest = Destination.objects.filter(
+            is_active=True, name_en__iexact=clean_name_en
+        ).first()
+        if existing_dest is None and clean_name_km:
+            existing_dest = Destination.objects.filter(
+                is_active=True, name_km__iexact=clean_name_km
+            ).first()
+        if existing_dest is not None:
+            raise BookingValidationError(
+                f'"{existing_dest.name_en}" already exists in official destinations. '
+                "You can select it directly from your routes."
+            )
+
+        if DestinationRequest.objects.filter(
+            driver=profile,
+            status=DestinationRequest.Status.PENDING,
+            name_en__iexact=clean_name_en,
+        ).exists():
+            raise BookingValidationError(
+                "You already have a pending request for this destination."
+            )
+
+        pending_count = DestinationRequest.objects.filter(
+            driver=profile,
+            status=DestinationRequest.Status.PENDING,
+        ).count()
+        if pending_count >= max_pending:
+            raise BookingValidationError(
+                f"You already have {max_pending} pending destination requests. "
+                "Wait for moderator review or withdraw an existing request first."
+            )
+
+        dest_request = DestinationRequest.objects.create(
+            driver=profile,
+            name_en=clean_name_en,
+            name_km=clean_name_km,
+            description_en=(description_en or "").strip()[:2000],
+            description_km=(description_km or "").strip()[:2000],
+            area=area,
+            location=location,
+            address=clean_address[:255],
+            latitude=latitude,
+            longitude=longitude,
+            photo=photo,
+            estimated_fare_riel=estimated_fare_riel,
+            estimated_duration_minutes=estimated_duration_minutes,
+            driver_note=(driver_note or "").strip()[:400],
+            status=DestinationRequest.Status.PENDING,
+        )
+        notify_destination_request(dest_request)
+
+    return dest_request
+
+
+def cancel_destination_request(request_id, driver_user):
+    """Allow an approved driver to withdraw their own still-pending destination request."""
+    with transaction.atomic():
+        profile = DriverProfile.objects.select_for_update().get(user=driver_user)
+        if profile.approval_status != DriverProfile.ApprovalStatus.APPROVED:
+            raise BookingPermissionError(
+                "Your driver account must be approved by an admin first."
+            )
+        dest_request = DestinationRequest.objects.select_for_update().get(pk=request_id)
+        if dest_request.driver_id != profile.pk:
+            raise BookingPermissionError(
+                "You do not have permission to modify this destination request."
+            )
+        if dest_request.status != DestinationRequest.Status.PENDING:
+            raise InvalidBookingTransition(
+                f"Only pending requests can be withdrawn (current status: {dest_request.status})."
+            )
+        dest_request.delete()
+
+
+_STOP_TOKENS = frozenset({"the", "of", "in", "at", "and", "to", "a", "an", "battambang"})
+
+
+def _name_tokens(value):
+    tokens = re.findall(r"[a-z0-9]+", (value or "").lower())
+    filtered = {t for t in tokens if len(t) >= 3 and t not in _STOP_TOKENS}
+    return filtered or {t for t in tokens if len(t) >= 2}
+
+
+def _haversine_meters(lat1, lng1, lat2, lng2):
+    r = 6_371_000.0
+    p1 = math.radians(float(lat1))
+    p2 = math.radians(float(lat2))
+    dp = math.radians(float(lat2) - float(lat1))
+    dl = math.radians(float(lng2) - float(lng1))
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.atan2(math.sqrt(a), math.sqrt(max(0.0, 1.0 - a)))
+
+
+def find_potential_duplicate_destinations(dest_request, *, destinations=None, limit=5):
+    """Return existing Destination records that closely match a driver suggestion.
+
+    Checks exact/near English or Khmer names and geographic proximity (<= 500 m)
+    so moderators can link to an existing official destination instead of creating
+    a duplicate record.
+    """
+    candidates = (
+        destinations
+        if destinations is not None
+        else Destination.objects.select_related("area", "location").all()
+    )
+
+    req_en = " ".join((dest_request.name_en or "").split()).lower()
+    req_km = " ".join((dest_request.name_km or "").split()).lower()
+    req_tokens = _name_tokens(req_en)
+    req_lat = dest_request.latitude
+    req_lng = dest_request.longitude
+
+    matches = []
+    for dest in candidates:
+        reasons = []
+        score = 0
+        distance_meters = None
+
+        cand_en = " ".join((dest.name_en or "").split()).lower()
+        cand_km = " ".join((dest.name_km or "").split()).lower()
+
+        if req_en and cand_en == req_en:
+            reasons.append("exact_name")
+            score += 100
+        elif req_km and cand_km and cand_km == req_km:
+            reasons.append("exact_name")
+            score += 100
+        else:
+            name_similar = False
+            if len(req_en) >= 4 and len(cand_en) >= 4 and (req_en in cand_en or cand_en in req_en):
+                name_similar = True
+            elif req_km and cand_km and len(req_km) >= 3 and len(cand_km) >= 3 and (
+                req_km in cand_km or cand_km in req_km
+            ):
+                name_similar = True
+            else:
+                cand_tokens = _name_tokens(cand_en)
+                if req_tokens and cand_tokens:
+                    overlap = req_tokens & cand_tokens
+                    union = req_tokens | cand_tokens
+                    if overlap and (len(overlap) >= 2 or (len(overlap) / len(union)) >= 0.45):
+                        name_similar = True
+            if name_similar:
+                reasons.append("similar_name")
+                score += 65 if dest.area_id == dest_request.area_id else 55
+
+        cand_lat = dest.latitude if dest.latitude is not None else (
+            dest.location.latitude if dest.location_id else None
+        )
+        cand_lng = dest.longitude if dest.longitude is not None else (
+            dest.location.longitude if dest.location_id else None
+        )
+        if (
+            req_lat is not None
+            and req_lng is not None
+            and cand_lat is not None
+            and cand_lng is not None
+        ):
+            dist = _haversine_meters(req_lat, req_lng, cand_lat, cand_lng)
+            if dist <= 500.0:
+                reasons.append("nearby_coords")
+                distance_meters = int(round(dist))
+                score += 50
+
+        if score > 0:
+            matches.append((score, 1 if dest.is_active else 0, dest.name_en.lower(), dest, reasons, distance_meters))
+
+    matches.sort(key=lambda row: (-row[0], -row[1], row[2]))
+    return [
+        {
+            "destination": row[3],
+            "match_reasons": row[4],
+            "distance_meters": row[5],
+        }
+        for row in matches[:limit]
+    ]
+
+
+def approve_destination_request(
+    request_id,
+    reviewer,
+    *,
+    mode="create_new",
+    existing_destination=None,
+    overrides=None,
+    review_note="",
+):
+    """Moderator approves a pending DestinationRequest.
+
+    - Preserves all driver-submitted fields on DestinationRequest immutably; any moderator
+      edits before creation are applied to the new Destination and recorded in
+      `approved_overrides`.
+    - Supports `mode="link_existing"` to link the driver to an existing official
+      Destination without modifying or overwriting that Destination record.
+    - Atomically links the driver via DriverDestination and increments
+      `DriverProfile.destinations_version` to prevent stale route sync overwrites.
+    """
+    if not getattr(reviewer, "is_moderator", False):
+        raise BookingPermissionError("Only moderators can approve destination requests.")
+
+    if mode not in ("create_new", "link_existing"):
+        raise BookingValidationError("Invalid approval mode.")
+
+    overrides = overrides or {}
+    clean_note = (review_note or "").strip()[:400]
+
+    with transaction.atomic():
+        dest_request = (
+            DestinationRequest.objects.select_for_update(of=("self",))
+            .select_related("driver", "driver__user", "area", "location")
+            .get(pk=request_id)
+        )
+        if dest_request.status != DestinationRequest.Status.PENDING:
+            raise InvalidBookingTransition(
+                f"Only pending destination requests can be approved (current status: {dest_request.status})."
+            )
+
+        driver = DriverProfile.objects.select_for_update().get(pk=dest_request.driver_id)
+
+        if mode == "link_existing":
+            if existing_destination is None:
+                raise BookingValidationError("Select an existing destination to link.")
+            destination = Destination.objects.get(pk=existing_destination.pk)
+            if not destination.is_active:
+                raise BookingValidationError(
+                    "Cannot link to an inactive destination. Activate it first or create a new destination."
+                )
+            resolution_type = DestinationRequest.ResolutionType.LINKED_EXISTING
+            recorded_overrides = {}
+        else:
+            raw_name_en = overrides["name_en"] if "name_en" in overrides else dest_request.name_en
+            final_name_en = " ".join((raw_name_en or "").split())
+            if len(final_name_en) < 2:
+                raise BookingValidationError("Destination English name must be at least 2 characters.")
+
+            raw_name_km = overrides["name_km"] if "name_km" in overrides else dest_request.name_km
+            final_name_km = " ".join((raw_name_km or "").split())
+
+            raw_desc_en = (
+                overrides["description_en"]
+                if "description_en" in overrides
+                else dest_request.description_en
+            )
+            final_desc_en = (raw_desc_en or "").strip()[:2000]
+
+            raw_desc_km = (
+                overrides["description_km"]
+                if "description_km" in overrides
+                else dest_request.description_km
+            )
+            final_desc_km = (raw_desc_km or "").strip()[:2000]
+
+            final_area = (
+                overrides["area"]
+                if "area" in overrides and overrides["area"] is not None
+                else dest_request.area
+            )
+            final_location = (
+                overrides["location"] if "location" in overrides else dest_request.location
+            )
+
+            raw_address = overrides["address"] if "address" in overrides else dest_request.address
+            final_address = " ".join((raw_address or "").split())[:255]
+
+            final_lat = overrides["latitude"] if "latitude" in overrides else dest_request.latitude
+            final_lng = overrides["longitude"] if "longitude" in overrides else dest_request.longitude
+            if (final_lat is None) != (final_lng is None):
+                raise BookingValidationError(
+                    "Provide both latitude and longitude, or leave both empty."
+                )
+
+            final_duration = (
+                overrides["estimated_duration_minutes"]
+                if "estimated_duration_minutes" in overrides
+                and overrides["estimated_duration_minutes"] is not None
+                else dest_request.estimated_duration_minutes
+            )
+            final_fare = (
+                overrides["suggested_fare_riel"]
+                if "suggested_fare_riel" in overrides
+                else dest_request.estimated_fare_riel
+            )
+            final_active = (
+                bool(overrides["is_active"])
+                if "is_active" in overrides and overrides["is_active"] is not None
+                else True
+            )
+
+            # Never overwrite an existing destination record accidentally.
+            dup_en = Destination.objects.filter(name_en__iexact=final_name_en).first()
+            if dup_en is not None:
+                raise BookingValidationError(
+                    f'A destination named "{dup_en.name_en}" already exists. '
+                    "Edit the name or choose 'Link to existing destination' instead."
+                )
+            if final_name_km:
+                dup_km = Destination.objects.filter(name_km__iexact=final_name_km).first()
+                if dup_km is not None:
+                    raise BookingValidationError(
+                        f'A destination with Khmer name "{dup_km.name_km}" already exists. '
+                        "Edit the Khmer name or choose 'Link to existing destination' instead."
+                    )
+
+            recorded_overrides = {}
+            if final_name_en != dest_request.name_en:
+                recorded_overrides["name_en"] = final_name_en
+            if final_name_km != dest_request.name_km:
+                recorded_overrides["name_km"] = final_name_km
+            if final_desc_en != dest_request.description_en:
+                recorded_overrides["description_en"] = final_desc_en
+            if final_desc_km != dest_request.description_km:
+                recorded_overrides["description_km"] = final_desc_km
+            if final_area.pk != dest_request.area_id:
+                recorded_overrides["area"] = final_area.pk
+            if (final_location.pk if final_location else None) != dest_request.location_id:
+                recorded_overrides["location"] = final_location.pk if final_location else None
+            if final_address != dest_request.address:
+                recorded_overrides["address"] = final_address
+            if final_lat != dest_request.latitude:
+                recorded_overrides["latitude"] = str(final_lat) if final_lat is not None else None
+            if final_lng != dest_request.longitude:
+                recorded_overrides["longitude"] = str(final_lng) if final_lng is not None else None
+            if final_duration != dest_request.estimated_duration_minutes:
+                recorded_overrides["estimated_duration_minutes"] = final_duration
+            if final_fare != dest_request.estimated_fare_riel:
+                recorded_overrides["suggested_fare_riel"] = final_fare
+            if not final_active:
+                recorded_overrides["is_active"] = False
+
+            uploaded_photo = overrides.get("photo")
+            clear_photo = bool(overrides.get("clear_photo", False))
+            if uploaded_photo:
+                recorded_overrides["photo"] = "replaced"
+            elif clear_photo and dest_request.photo:
+                recorded_overrides["photo"] = "removed"
+
+            try:
+                destination = Destination.objects.create(
+                    name_en=final_name_en,
+                    name_km=final_name_km,
+                    description_en=final_desc_en,
+                    description_km=final_desc_km,
+                    area=final_area,
+                    location=final_location,
+                    address=final_address,
+                    latitude=final_lat,
+                    longitude=final_lng,
+                    estimated_duration_minutes=final_duration,
+                    suggested_fare_riel=final_fare,
+                    is_active=final_active,
+                    photo=uploaded_photo if uploaded_photo else None,
+                )
+            except IntegrityError:
+                raise BookingValidationError(
+                    "A destination with that name already exists. Link to the existing destination or choose a different name."
+                )
+
+            if not uploaded_photo and not clear_photo and dest_request.photo:
+                try:
+                    with dest_request.photo.open("rb") as src:
+                        raw_bytes = src.read()
+                    filename = os.path.basename(dest_request.photo.name) or f"dest_{destination.pk}.jpg"
+                    destination.photo.save(filename, ContentFile(raw_bytes), save=True)
+                except (OSError, ValueError):
+                    pass
+
+            resolution_type = DestinationRequest.ResolutionType.CREATED_NEW
+
+        DriverDestination.objects.get_or_create(
+            driver=driver,
+            destination=destination,
+            defaults={
+                "default_fare_riel": dest_request.estimated_fare_riel,
+                "estimated_duration_minutes": dest_request.estimated_duration_minutes,
+            },
+        )
+        DriverProfile.objects.filter(pk=driver.pk).update(
+            destinations_version=F("destinations_version") + 1
+        )
+
+        dest_request.status = DestinationRequest.Status.APPROVED
+        dest_request.resolution_type = resolution_type
+        dest_request.resolved_destination = destination
+        dest_request.approved_overrides = recorded_overrides
+        dest_request.reviewed_by = reviewer
+        dest_request.reviewed_at = timezone.now()
+        dest_request.review_note = clean_note
+        dest_request.save(
+            update_fields=[
+                "status",
+                "resolution_type",
+                "resolved_destination",
+                "approved_overrides",
+                "reviewed_by",
+                "reviewed_at",
+                "review_note",
+                "updated_at",
+            ]
+        )
+
+        mark_destination_request_notifications_read(dest_request.pk)
+        notify_destination_request_reviewed(
+            dest_request, reviewer, "approved", reason=clean_note
+        )
+
+    return dest_request
+
+
+def reject_destination_request(request_id, reviewer, *, reason=""):
+    """Moderator rejects a pending DestinationRequest with an optional reason visible to the driver."""
+    if not getattr(reviewer, "is_moderator", False):
+        raise BookingPermissionError("Only moderators can reject destination requests.")
+
+    clean_reason = (reason or "").strip()[:400]
+
+    with transaction.atomic():
+        dest_request = (
+            DestinationRequest.objects.select_for_update(of=("self",))
+            .select_related("driver", "driver__user")
+            .get(pk=request_id)
+        )
+        if dest_request.status != DestinationRequest.Status.PENDING:
+            raise InvalidBookingTransition(
+                f"Only pending destination requests can be rejected (current status: {dest_request.status})."
+            )
+
+        dest_request.status = DestinationRequest.Status.REJECTED
+        dest_request.reviewed_by = reviewer
+        dest_request.reviewed_at = timezone.now()
+        dest_request.review_note = clean_reason
+        dest_request.save(
+            update_fields=[
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "review_note",
+                "updated_at",
+            ]
+        )
+
+        mark_destination_request_notifications_read(dest_request.pk)
+        notify_destination_request_reviewed(
+            dest_request, reviewer, "rejected", reason=clean_reason
+        )
+
+    return dest_request

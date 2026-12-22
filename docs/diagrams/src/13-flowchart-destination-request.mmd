@@ -1,0 +1,28 @@
+flowchart TD
+    A([Start: approved driver]) --> B["Open Suggest a Destination (web /driver/destination-requests or mobile app)"]
+    B --> C["Enter name EN and KM, area, address, optional map pin, duration 15 to 720 min, fare, note, photo"]
+    C --> D{"Name already an official destination?"}
+    D -- Yes --> E["Rejected: pick it from your routes instead"]
+    D -- No --> F{"Same driver already has a pending request with this name?"}
+    F -- Yes --> E2["Rejected: duplicate pending request"]
+    F -- No --> G{"Fewer than 5 pending requests and under 10 per hour?"}
+    G -- No --> E3["Rejected: wait or withdraw a request"]
+    G -- Yes --> H[("Save DestinationRequest: status = pending")]
+    H --> I["Notify moderators: destination_requested"]
+    I --> J["Moderator opens Manage Destinations, Requests tab"]
+    J --> K["System shows possible duplicates: similar name or within 500 m"]
+    K --> L{"Moderator decision"}
+    L -- Reject --> M["status = rejected, reason saved"]
+    L -- "Approve: create new" --> N["Edit fields if needed, then create Destination"]
+    L -- "Approve: link existing" --> O["Pick an active official Destination"]
+    N --> P["Add DriverDestination with the driver's fare and duration"]
+    O --> P
+    P --> Q["destinations_version + 1 (protects against stale route saves)"]
+    Q --> R["status = approved, resolution_type and overrides recorded"]
+    M --> S["Notify driver: destination_request_reviewed"]
+    R --> S
+    S --> T([End])
+    D2["Driver can withdraw a pending request any time"] -.-> H
+
+    classDef new fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#064e3b;
+    class B,C,H,I,J,K,L,M,N,O,P,Q,R,S new;

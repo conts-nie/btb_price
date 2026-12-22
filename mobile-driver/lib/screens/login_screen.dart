@@ -1,15 +1,23 @@
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../config.dart';
 import '../services/api_client.dart';
 import '../services/auth_state.dart';
+import '../services/locale_controller.dart';
 import '../widgets/error_banner.dart';
+import '../widgets/language_switcher.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, required this.auth});
+  const LoginScreen({
+    super.key,
+    required this.auth,
+    this.localeController,
+  });
 
   final AuthState auth;
+  final LocaleController? localeController;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -22,6 +30,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _error;
+  bool _unexpectedError = false;
 
   @override
   void dispose() {
@@ -35,6 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _submitting = true;
       _error = null;
+      _unexpectedError = false;
     });
     widget.auth.clearSessionNotice();
     try {
@@ -46,7 +56,7 @@ class _LoginScreenState extends State<LoginScreen> {
       if (mounted) setState(() => _error = err.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Unexpected error while logging in.');
+        setState(() => _unexpectedError = true);
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -54,6 +64,7 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _editServerUrl() async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController(text: widget.auth.baseUrl);
     String? dialogError;
     final saved = await showDialog<String>(
@@ -61,14 +72,13 @@ class _LoginScreenState extends State<LoginScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setLocal) => AlertDialog(
-            title: const Text('Backend Server URL'),
+            title: Text(l10n.serverDialogTitle),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Default: ${AppConfig.defaultBaseUrl}\n'
-                  'On a real phone over Wi-Fi, enter your PC IP (for example http://192.168.1.50:8000).',
+                  l10n.serverDialogHelper(AppConfig.defaultBaseUrl),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -76,7 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   controller: controller,
                   keyboardType: TextInputType.url,
                   decoration: InputDecoration(
-                    labelText: 'Server URL',
+                    labelText: l10n.serverDialogUrlLabel,
                     hintText: 'http://10.0.2.2:8000',
                     errorText: dialogError,
                   ),
@@ -86,11 +96,11 @@ class _LoginScreenState extends State<LoginScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(context).pop(''),
-                child: const Text('Reset default'),
+                child: Text(l10n.serverDialogReset),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
               FilledButton(
                 onPressed: () {
@@ -99,13 +109,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       !val.startsWith('http://') &&
                       !val.startsWith('https://')) {
                     setLocal(
-                      () => dialogError = 'Start with http:// or https://',
+                      () => dialogError = l10n.serverDialogInvalidScheme,
                     );
                     return;
                   }
                   Navigator.of(context).pop(val);
                 },
-                child: const Text('Save'),
+                child: Text(l10n.commonSave),
               ),
             ],
           ),
@@ -121,7 +131,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final notice = widget.auth.sessionNotice;
+    final errorText = _unexpectedError ? l10n.loginUnexpectedError : _error;
+
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -134,6 +147,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.localeController != null) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: LanguageSwitcher(
+                          controller: widget.localeController!,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Center(
                       child: Container(
                         width: 64,
@@ -152,14 +174,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'BTB Driver',
+                      l10n.appTitle,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Battambang Price Guide — Tuk-Tuk Partner App',
+                      l10n.loginSubtitle,
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Colors.grey.shade600,
@@ -170,20 +192,20 @@ class _LoginScreenState extends State<LoginScreen> {
                       InfoBanner(tone: BannerTone.warning, message: notice),
                       const SizedBox(height: 12),
                     ],
-                    if (_error != null) ...[
-                      InfoBanner(message: _error!),
+                    if (errorText != null) ...[
+                      InfoBanner(message: errorText),
                       const SizedBox(height: 12),
                     ],
                     TextFormField(
                       controller: _usernameController,
                       enabled: !_submitting,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        labelText: 'Phone number or username',
-                        prefixIcon: Icon(Icons.person_outline),
+                      decoration: InputDecoration(
+                        labelText: l10n.loginIdentifierLabel,
+                        prefixIcon: const Icon(Icons.person_outline),
                       ),
                       validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Enter your phone number or username.'
+                          ? l10n.loginIdentifierRequired
                           : null,
                     ),
                     const SizedBox(height: 14),
@@ -194,9 +216,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
-                        labelText: 'Password',
+                        labelText: l10n.loginPasswordLabel,
                         prefixIcon: const Icon(Icons.lock_outline),
                         suffixIcon: IconButton(
+                          tooltip: _obscurePassword
+                              ? l10n.loginShowPasswordTooltip
+                              : l10n.loginHidePasswordTooltip,
                           icon: Icon(
                             _obscurePassword
                                 ? Icons.visibility_outlined
@@ -208,7 +233,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       validator: (v) => (v == null || v.isEmpty)
-                          ? 'Enter your password.'
+                          ? l10n.loginPasswordRequired
                           : null,
                     ),
                     const SizedBox(height: 20),
@@ -220,7 +245,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               width: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Log in'),
+                          : Text(l10n.loginButton),
                     ),
                     const SizedBox(height: 12),
                     OutlinedButton(
@@ -229,20 +254,23 @@ class _LoginScreenState extends State<LoginScreen> {
                           : () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      RegisterScreen(auth: widget.auth),
+                                  builder: (_) => RegisterScreen(
+                                    auth: widget.auth,
+                                    localeController: widget.localeController,
+                                  ),
                                 ),
                               );
                             },
-                      child: const Text('Create driver account'),
+                      child: Text(l10n.loginCreateAccountButton),
                     ),
                     const SizedBox(height: 20),
                     TextButton.icon(
                       onPressed: _editServerUrl,
                       icon: const Icon(Icons.dns_outlined, size: 16),
                       label: Text(
-                        'Server: ${widget.auth.baseUrl}',
+                        l10n.serverLabel(widget.auth.baseUrl),
                         overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                         style: const TextStyle(fontSize: 12),
                       ),
                     ),

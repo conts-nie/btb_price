@@ -84,6 +84,8 @@ export function AuthProvider({ children }) {
       loading,
       isAuthenticated: Boolean(user),
       isModerator: Boolean(user?.is_moderator || user?.is_superuser || user?.role === "admin"),
+      isDriver: Boolean(user?.is_driver || user?.role === "driver"),
+      isApprovedDriver: Boolean(user?.is_approved_driver),
       canSubmitPrices: Boolean(user?.can_submit_prices || user?.phone_verified || user?.is_moderator),
       canBookDrivers: Boolean(user?.can_book_drivers || user?.phone_verified || user?.is_moderator),
       login,

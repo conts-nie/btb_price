@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_state.dart';
+import '../services/locale_controller.dart';
 import 'availability_screen.dart';
 import 'bookings_screen.dart';
 import 'notifications_screen.dart';
@@ -13,10 +15,12 @@ class HomeShell extends StatefulWidget {
   const HomeShell({
     super.key,
     required this.auth,
+    this.localeController,
     this.pollInterval = const Duration(seconds: 20),
   });
 
   final AuthState auth;
+  final LocaleController? localeController;
   final Duration pollInterval;
 
   @override
@@ -24,6 +28,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  final _availabilityKey = GlobalKey<AvailabilityScreenState>();
   final _notificationsKey = GlobalKey<NotificationsScreenState>();
   int _index = 0;
   int _unreadCount = 0;
@@ -57,13 +62,16 @@ class _HomeShellState extends State<HomeShell> {
 
   void _onTabSelected(int next) {
     setState(() => _index = next);
-    if (next == 2) {
+    if (next == 1) {
+      _availabilityKey.currentState?.reload(silent: true);
+    } else if (next == 2) {
       _notificationsKey.currentState?.reload();
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: IndexedStack(
         index: _index,
@@ -73,7 +81,7 @@ class _HomeShellState extends State<HomeShell> {
             pollInterval: widget.pollInterval,
             onDataRefreshed: _pollUnread,
           ),
-          AvailabilityScreen(auth: widget.auth),
+          AvailabilityScreen(key: _availabilityKey, auth: widget.auth),
           NotificationsScreen(
             key: _notificationsKey,
             auth: widget.auth,
@@ -83,22 +91,25 @@ class _HomeShellState extends State<HomeShell> {
               }
             },
           ),
-          ProfileScreen(auth: widget.auth),
+          ProfileScreen(
+            auth: widget.auth,
+            localeController: widget.localeController,
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: _onTabSelected,
         destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.assignment_outlined),
-            selectedIcon: Icon(Icons.assignment),
-            label: 'Bookings',
+          NavigationDestination(
+            icon: const Icon(Icons.assignment_outlined),
+            selectedIcon: const Icon(Icons.assignment),
+            label: l10n.navBookings,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map),
-            label: 'Routes',
+          NavigationDestination(
+            icon: const Icon(Icons.map_outlined),
+            selectedIcon: const Icon(Icons.map),
+            label: l10n.navRoutes,
           ),
           NavigationDestination(
             icon: Badge(
@@ -111,12 +122,12 @@ class _HomeShellState extends State<HomeShell> {
               label: Text(_unreadCount > 9 ? '9+' : '$_unreadCount'),
               child: const Icon(Icons.notifications),
             ),
-            label: 'Alerts',
+            label: l10n.navAlerts,
           ),
-          const NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Profile',
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline),
+            selectedIcon: const Icon(Icons.person),
+            label: l10n.navProfile,
           ),
         ],
       ),

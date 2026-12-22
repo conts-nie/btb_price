@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:btb_driver/main.dart';
 import 'package:btb_driver/screens/register_screen.dart';
 import 'package:btb_driver/services/auth_state.dart';
@@ -107,7 +108,7 @@ Future<void> _settle(WidgetTester tester) async {
 void main() {
   testWidgets('unauthenticated user sees LoginScreen', (tester) async {
     final auth = AuthState(
-      storage: MemoryTokenStorage(),
+      storage: MemoryTokenStorage(language: 'en'),
       httpClient: MockClient((_) async => _json({})),
       initialBaseUrl: 'http://localhost:8000',
     );
@@ -135,7 +136,7 @@ void main() {
     });
 
     final auth = AuthState(
-      storage: MemoryTokenStorage(token: 'tok'),
+      storage: MemoryTokenStorage(token: 'tok', language: 'en'),
       httpClient: mock,
       initialBaseUrl: 'http://localhost:8000',
     );
@@ -173,7 +174,11 @@ void main() {
         if (path == '/api/bookings/driver/bookings/') {
           final status = req.url.queryParameters['status'];
           if (status == 'pending' && booking['status'] == 'pending') {
-            return _json({'count': 1, 'next': null, 'results': [booking]});
+            return _json({
+              'count': 1,
+              'next': null,
+              'results': [booking],
+            });
           }
           if (status == 'confirmed') {
             return _json({
@@ -218,7 +223,7 @@ void main() {
       });
 
       final auth = AuthState(
-        storage: MemoryTokenStorage(token: 'tok'),
+        storage: MemoryTokenStorage(token: 'tok', language: 'en'),
         httpClient: mock,
         initialBaseUrl: 'http://localhost:8000',
       );
@@ -289,12 +294,17 @@ void main() {
       });
 
       final auth = AuthState(
-        storage: MemoryTokenStorage(),
+        storage: MemoryTokenStorage(language: 'en'),
         httpClient: mock,
         initialBaseUrl: 'http://localhost:8000',
       );
       await tester.pumpWidget(
-        MaterialApp(home: RegisterScreen(auth: auth)),
+        MaterialApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: RegisterScreen(auth: auth),
+        ),
       );
       await _settle(tester);
 
@@ -329,6 +339,371 @@ void main() {
       expect(
         find.text('Enter the 6-digit code from Telegram.'),
         findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'AvailabilityScreen sends expected_version and reloads routes on 409 conflict',
+    (tester) async {
+      var serverVersion = 1;
+      var serverDestinations = [
+        {
+          'destination': 1,
+          'destination_name_en': 'Bamboo Train',
+          'destination_name_km': 'ណូរី',
+          'estimated_duration_minutes': 120,
+          'default_fare_riel': 45000,
+        },
+      ];
+      final putPayloads = <Map<String, dynamic>>[];
+      var forceFirstConflict = true;
+
+      final mock = MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/auth/me/') return _json(_driverUserJson());
+        if (path == '/api/bookings/driver/profile/') {
+          final p = _driverProfileJson();
+          p['destinations_version'] = serverVersion;
+          p['destinations'] = serverDestinations;
+          return _json(p);
+        }
+        if (path == '/api/notifications/my-unread-count/') {
+          return _json({'unread_count': 0});
+        }
+        if (path == '/api/notifications/') {
+          return _json({'unread_count': 0, 'results': []});
+        }
+        if (path == '/api/bookings/driver/bookings/') {
+          return _json({'count': 0, 'next': null, 'results': []});
+        }
+        if (path == '/api/bookings/driver/blocked-slots/') {
+          return _json([]);
+        }
+        if (path == '/api/bookings/destinations/') {
+          return _json([
+            {
+              'id': 1,
+              'name_en': 'Bamboo Train',
+              'name_km': 'ណូរី',
+              'area_name': 'Battambang City',
+              'estimated_duration_minutes': 120,
+              'suggested_fare_riel': 40000,
+              'photo_url': null,
+            },
+            {
+              'id': 2,
+              'name_en': 'Wat Banan',
+              'name_km': 'វត្តបាណន់',
+              'area_name': 'Banan',
+              'estimated_duration_minutes': 180,
+              'suggested_fare_riel': 70000,
+              'photo_url': null,
+            },
+          ]);
+        }
+        if (path == '/api/bookings/driver/destinations/' &&
+            req.method == 'PUT') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          putPayloads.add(body);
+          if (forceFirstConflict) {
+            forceFirstConflict = false;
+            serverVersion = 2;
+            serverDestinations = [
+              ...serverDestinations,
+              {
+                'destination': 2,
+                'destination_name_en': 'Wat Banan',
+                'destination_name_km': 'វត្តបាណន់',
+                'estimated_duration_minutes': 180,
+                'default_fare_riel': 70000,
+              },
+            ];
+            return _json({
+              'detail': 'Your destination routes were updated elsewhere.',
+              'destinations_version': serverVersion,
+              'destinations': serverDestinations,
+            }, 409);
+          }
+          serverVersion = 3;
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(serverDestinations)),
+            200,
+            headers: const {
+              'content-type': 'application/json; charset=utf-8',
+              'x-destinations-version': '3',
+            },
+          );
+        }
+        return _json({}, 404);
+      });
+
+      final auth = AuthState(
+        storage: MemoryTokenStorage(token: 'tok', language: 'en'),
+        httpClient: mock,
+        initialBaseUrl: 'http://localhost:8000',
+      );
+      await tester.pumpWidget(
+        BtbDriverApp(authState: auth, pollInterval: Duration.zero),
+      );
+      await _settle(tester);
+
+      // Open Routes tab
+      await tester.tap(find.text('Routes'));
+      await _settle(tester);
+      expect(find.text('Bamboo Train'), findsOneWidget);
+      expect(find.text('Wat Banan'), findsOneWidget);
+
+      // First save hits 409 conflict -> sends expected_version=1, reloads version 2 + notice
+      await tester.tap(find.text('Save routes'));
+      await _settle(tester);
+
+      expect(putPayloads.first['expected_version'], 1);
+      expect(auth.driverProfile?.destinationsVersion, 2);
+      expect(
+        find.textContaining('Your routes were updated elsewhere'),
+        findsOneWidget,
+      );
+
+      // Second save sends refreshed expected_version=2 -> succeeds and updates version to 3
+      await tester.tap(find.text('Save routes'));
+      await _settle(tester);
+
+      expect(putPayloads.last['expected_version'], 2);
+      expect(auth.driverProfile?.destinationsVersion, 3);
+    },
+  );
+
+  testWidgets(
+    'AvailabilityScreen lets approved driver submit a destination suggestion and displays statuses',
+    (tester) async {
+      Map<String, dynamic>? createdPayload;
+      final requests = <Map<String, dynamic>>[
+        {
+          'id': 50,
+          'name_en': 'Old Request',
+          'name_km': '',
+          'area': 1,
+          'area_name': 'Banan',
+          'address': 'Banan Road',
+          'estimated_fare_riel': 40000,
+          'estimated_price_usd': '10.00',
+          'estimated_duration_minutes': 120,
+          'status': 'rejected',
+          'review_note': 'Duplicate location.',
+        },
+      ];
+
+      final mock = MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/auth/me/') return _json(_driverUserJson());
+        if (path == '/api/bookings/driver/profile/') {
+          return _json(_driverProfileJson());
+        }
+        if (path == '/api/notifications/my-unread-count/') {
+          return _json({'unread_count': 0});
+        }
+        if (path == '/api/notifications/') {
+          return _json({'unread_count': 0, 'results': []});
+        }
+        if (path == '/api/bookings/driver/bookings/') {
+          return _json({'count': 0, 'next': null, 'results': []});
+        }
+        if (path == '/api/bookings/driver/blocked-slots/') {
+          return _json([]);
+        }
+        if (path == '/api/bookings/destinations/') {
+          return _json([]);
+        }
+        if (path == '/api/catalog/areas/') {
+          return _json([
+            {'id': 1, 'name': 'Banan', 'type': 'district'},
+          ]);
+        }
+        if (path == '/api/bookings/driver/destination-requests/' &&
+            req.method == 'GET') {
+          return _json(requests);
+        }
+        if (path == '/api/bookings/driver/destination-requests/' &&
+            req.method == 'POST') {
+          createdPayload = jsonDecode(req.body) as Map<String, dynamic>;
+          final created = {
+            'id': 51,
+            'name_en': createdPayload?['name_en'],
+            'name_km': '',
+            'area': 1,
+            'area_name': 'Banan',
+            'address': createdPayload?['address'],
+            'estimated_fare_riel': 60000,
+            'estimated_price_usd': createdPayload?['estimated_price_usd'],
+            'estimated_duration_minutes':
+                createdPayload?['estimated_duration_minutes'],
+            'status': 'pending',
+            'review_note': '',
+          };
+          requests.insert(0, created);
+          return _json(created, 201);
+        }
+        return _json({}, 404);
+      });
+
+      final auth = AuthState(
+        storage: MemoryTokenStorage(token: 'tok', language: 'en'),
+        httpClient: mock,
+        initialBaseUrl: 'http://localhost:8000',
+      );
+      await tester.pumpWidget(
+        BtbDriverApp(authState: auth, pollInterval: Duration.zero),
+      );
+      await _settle(tester);
+
+      await tester.tap(find.text('Routes'));
+      await _settle(tester);
+
+      expect(find.text('Old Request'), findsOneWidget);
+      expect(find.text('Admin note: Duplicate location.'), findsOneWidget);
+
+      await tester.dragUntilVisible(
+        find.text('Suggest new'),
+        find.byType(ListView).last,
+        const Offset(0, -200),
+      );
+      await _settle(tester);
+      await tester.tap(find.text('Suggest new'));
+      await _settle(tester);
+
+      // Fill required fields in the dialog (no latitude/longitude inputs present)
+      expect(find.textContaining('Latitude'), findsNothing);
+      expect(find.textContaining('Longitude'), findsNothing);
+      final dialogFields = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      );
+      expect(dialogFields, findsNWidgets(7));
+      await tester.enterText(dialogFields.at(0), 'Kamping Puoy');
+      await tester.enterText(dialogFields.at(2), 'Banan Reservoir Road');
+      await tester.enterText(dialogFields.at(4), '15');
+
+      await tester.tap(find.text('Submit request'));
+      await _settle(tester);
+
+      expect(createdPayload?['name_en'], 'Kamping Puoy');
+      expect(createdPayload?['address'], 'Banan Reservoir Road');
+      expect(createdPayload?['estimated_price_usd'], '15.00');
+      expect(createdPayload?.containsKey('latitude'), isFalse);
+      expect(createdPayload?.containsKey('longitude'), isFalse);
+      expect(find.text('Kamping Puoy'), findsOneWidget);
+      expect(find.text('Pending'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'AvailabilityScreen lets another approved driver select an approved destination with independent fare and duration',
+    (tester) async {
+      Map<String, dynamic>? savedPayload;
+
+      final mock = MockClient((req) async {
+        final path = req.url.path;
+        if (path == '/api/auth/me/') return _json(_driverUserJson());
+        if (path == '/api/bookings/driver/profile/') {
+          return _json(_driverProfileJson());
+        }
+        if (path == '/api/notifications/my-unread-count/') {
+          return _json({'unread_count': 0});
+        }
+        if (path == '/api/notifications/') {
+          return _json({'unread_count': 0, 'results': []});
+        }
+        if (path == '/api/bookings/driver/bookings/') {
+          return _json({'count': 0, 'next': null, 'results': []});
+        }
+        if (path == '/api/bookings/driver/blocked-slots/') {
+          return _json([]);
+        }
+        if (path == '/api/catalog/areas/') {
+          return _json([
+            {'id': 1, 'name': 'Banan', 'type': 'district'},
+          ]);
+        }
+        if (path == '/api/bookings/driver/destination-requests/') {
+          return _json([]);
+        }
+        if (path == '/api/bookings/destinations/') {
+          return _json([
+            {
+              'id': 9,
+              'name_en': 'Banan Vineyard',
+              'name_km': 'ចំការទំពាំងបាយជូរ',
+              'description_en': 'Approved attraction',
+              'area': 1,
+              'area_name': 'Banan',
+              'estimated_duration_minutes': 140,
+              'suggested_fare_riel': 60000,
+              'is_active': true,
+              'driver_count': 1,
+            },
+          ]);
+        }
+        if (path == '/api/bookings/driver/destinations/' &&
+            req.method == 'PUT') {
+          savedPayload = jsonDecode(req.body) as Map<String, dynamic>;
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([
+                {
+                  'destination': 9,
+                  'destination_name_en': 'Banan Vineyard',
+                  'destination_name_km': 'ចំការទំពាំងបាយជូរ',
+                  'estimated_duration_minutes': 180,
+                  'custom_duration_minutes': 180,
+                  'default_fare_riel': 72000,
+                },
+              ]),
+            ),
+            200,
+            headers: const {
+              'content-type': 'application/json; charset=utf-8',
+              'x-destinations-version': '1',
+            },
+          );
+        }
+        return _json({}, 404);
+      });
+
+      final auth = AuthState(
+        storage: MemoryTokenStorage(token: 'tok', language: 'en'),
+        httpClient: mock,
+        initialBaseUrl: 'http://localhost:8000',
+      );
+      await tester.pumpWidget(
+        BtbDriverApp(authState: auth, pollInterval: Duration.zero),
+      );
+      await _settle(tester);
+
+      await tester.tap(find.text('Routes'));
+      await _settle(tester);
+
+      expect(find.text('Banan Vineyard'), findsOneWidget);
+      await tester.tap(find.byType(CheckboxListTile));
+      await _settle(tester);
+
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '72000');
+      await tester.enterText(fields.at(1), '180');
+
+      await tester.tap(find.text('Save routes'));
+      await _settle(tester);
+
+      final sentList = (savedPayload?['destinations'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      final vineyardEntry = sentList.firstWhere(
+        (item) => item['destination'] == 9,
+      );
+      expect(vineyardEntry['default_fare_riel'], 72000);
+      expect(vineyardEntry['estimated_duration_minutes'], 180);
+      expect(
+        auth.driverProfile?.customDurationForDestination(9),
+        180,
       );
     },
   );

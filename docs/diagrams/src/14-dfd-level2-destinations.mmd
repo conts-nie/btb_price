@@ -1,0 +1,67 @@
+flowchart LR
+    DR["Tuk-tuk Driver"]
+    M["Moderator / Admin"]
+    V["Visitor"]
+
+    P61(("6.1 Submit Destination Request"))
+    P62(("6.2 Check Duplicates"))
+    P63(("6.3 List and Withdraw Requests"))
+    P64(("6.4 Approve: Create New Destination"))
+    P65(("6.5 Approve: Link Existing Destination"))
+    P66(("6.6 Reject Request"))
+    P67(("6.7 Sync Driver Routes with Version Check"))
+    P68(("6.8 Notify Parties"))
+    P69(("6.9 Browse Destinations and Drivers"))
+
+    D1[("D1 Users")]
+    D3[("D3 Areas and Locations")]
+    DR1[("D7a Destination Requests")]
+    DR2[("D7b Destinations")]
+    DR3[("D7c Driver Profiles and Driver Routes")]
+    D6[("D6 Notifications")]
+
+    DR -->|"name, area, address, pin, duration, fare, photo"| P61
+    D1 -->|"is approved active driver"| P61
+    D3 -->|"area lookup"| P61
+    P61 -->|"check official names and pending cap"| P62
+    DR2 -->|"existing destinations"| P62
+    P62 -->|"clean request or validation error"| P61
+    P61 -->|"pending request"| DR1
+    P61 -->|"new request event"| P68
+    P61 -->|"saved or error"| DR
+
+    DR -->|"status filter, withdraw id"| P63
+    DR1 -->|"own requests"| P63
+    P63 -->|"request list, withdrawn"| DR
+
+    M -->|"open pending requests"| P64
+    DR1 -->|"pending requests and duplicate suggestions"| M
+    DR2 -->|"possible matches within 500 m or similar name"| M
+    M -->|"approve with edits"| P64
+    P64 -->|"new destination"| DR2
+    P64 -->|"link driver, version + 1"| P67
+    M -->|"approve and pick existing"| P65
+    DR2 -->|"active destination"| P65
+    P65 -->|"link driver, version + 1"| P67
+    P64 -->|"approved, overrides"| DR1
+    P65 -->|"approved, linked_existing"| DR1
+    M -->|"reject with reason"| P66
+    P66 -->|"rejected, reason"| DR1
+
+    DR -->|"edited route list, expected version"| P67
+    P67 <-->|"driver routes, destinations_version"| DR3
+    P67 -->|"saved or 409 version conflict"| DR
+
+    P64 -->|"review result"| P68
+    P65 -->|"review result"| P68
+    P66 -->|"review result"| P68
+    P68 -->|"alerts to moderators, result to driver"| D6
+    D1 -->|"recipients"| P68
+
+    V -->|"area, search filter"| P69
+    DR2 -->|"active destinations"| P69
+    DR3 -->|"approved drivers, fare, duration"| P69
+    P69 -->|"destination list, drivers with availability"| V
+
+    classDef new fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#064e3b;
+    class P61,P62,P63,P64,P65,P66,P67,P68,DR1 new;

@@ -3,12 +3,15 @@ flowchart LR
     C["Contributor"]
     M["Moderator / Admin"]
     T["Telegram Bot"]
+    DR["Tuk-tuk Driver"]
 
     P1(("1.0 Manage Users"))
     P2(("2.0 Manage Items"))
     P3(("3.0 Manage Price Submissions"))
     P4(("4.0 Browse Prices and Fair-Price Check"))
     P5(("5.0 Manage Notifications"))
+    P6(("6.0 Manage Destinations and Driver Requests"))
+    P7(("7.0 Manage Bookings"))
 
     D1[("D1 Users")]
     D2[("D2 Phone Verifications")]
@@ -16,6 +19,8 @@ flowchart LR
     D4[("D4 Price Submissions, Photos, Reviews")]
     D5[("D5 Ratings, Likes, Comments, Confirmations")]
     D6[("D6 Notifications")]
+    D7[("D7 Destinations, Driver Profiles, Driver Routes, Destination Requests")]
+    D8[("D8 Bookings")]
 
     C -->|"register, login, profile"| P1
     P1 -->|"user session, profile"| C
@@ -51,4 +56,27 @@ flowchart LR
     P5 <-->|"notification records"| D6
     P5 -->|"alerts, unread badge"| M
     P5 -->|"alerts, unread badge"| C
+    P5 -->|"alerts, unread badge"| DR
     P5 -->|"recipient lookup"| D1
+
+    DR -->|"driver application, routes, destination requests"| P6
+    P6 -->|"approval status, request result, route version"| DR
+    M -->|"approve driver, manage destinations, approve or reject requests"| P6
+    P6 -->|"driver list, pending requests, duplicate suggestions"| M
+    V -->|"browse destinations"| P6
+    P6 -->|"destinations, drivers, fares, durations"| V
+    P6 <-->|"destination, driver, route, request records"| D7
+    P6 -->|"area and place lookup"| D3
+    P6 -->|"driver user check"| D1
+    P6 -->|"request event, review result"| P5
+
+    C -->|"booking request, confirm, cancel"| P7
+    P7 -->|"booking status, phone after confirm"| C
+    DR -->|"accept, reject, complete"| P7
+    P7 -->|"assigned bookings"| DR
+    P7 <-->|"booking records"| D8
+    P7 -->|"driver availability lookup"| D7
+    P7 -->|"booking events"| P5
+
+    classDef new fill:#d1fae5,stroke:#059669,stroke-width:2px,color:#064e3b;
+    class P6,P7,D7,D8,DR new;

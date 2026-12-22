@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -17,8 +18,8 @@ class TelegramVerifyCard extends StatefulWidget {
     required this.onConfirm,
     this.onRestart,
     this.onChangeDetails,
-    this.changeDetailsLabel = 'Edit details',
-    this.confirmLabel = 'Verify code',
+    this.changeDetailsLabel,
+    this.confirmLabel,
     this.confirming = false,
     this.error,
   });
@@ -27,8 +28,8 @@ class TelegramVerifyCard extends StatefulWidget {
   final Future<void> Function(String code) onConfirm;
   final VoidCallback? onRestart;
   final VoidCallback? onChangeDetails;
-  final String changeDetailsLabel;
-  final String confirmLabel;
+  final String? changeDetailsLabel;
+  final String? confirmLabel;
   final bool confirming;
   final String? error;
 
@@ -39,7 +40,8 @@ class TelegramVerifyCard extends StatefulWidget {
 class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
   final _codeController = TextEditingController();
   Timer? _tick;
-  String? _localError;
+  bool _invalidCodeError = false;
+  String? _openBotErrorUrl;
 
   @override
   void initState() {
@@ -82,7 +84,8 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!launched && mounted) {
       setState(() {
-        _localError = 'Could not open Telegram. Open this link manually: $raw';
+        _invalidCodeError = false;
+        _openBotErrorUrl = raw;
       });
     }
   }
@@ -91,20 +94,30 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
     final code = _codeController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(code)) {
       setState(() {
-        _localError = 'Enter the 6-digit code from Telegram.';
+        _openBotErrorUrl = null;
+        _invalidCodeError = true;
       });
       return;
     }
-    setState(() => _localError = null);
+    setState(() {
+      _invalidCodeError = false;
+      _openBotErrorUrl = null;
+    });
     await widget.onConfirm(code);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final state = widget.state;
     final expired = state.isExpired;
-    final countdown = formatCountdown(state.expiresAt);
-    final errorText = _localError ?? widget.error;
+    final countdown = formatCountdown(state.expiresAt, l10n);
+    final localError = _invalidCodeError
+        ? l10n.telegramCodeInvalid
+        : (_openBotErrorUrl != null
+              ? l10n.telegramOpenError(_openBotErrorUrl!)
+              : null);
+    final errorText = localError ?? widget.error;
 
     return Card(
       child: Padding(
@@ -113,55 +126,52 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Verify your phone via Telegram',
+              l10n.telegramTitle,
               style: Theme.of(
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 6),
             Text(
-              'Phone: ${maskPhone(state.pendingPhone)}',
+              l10n.telegramPhoneLabel(maskPhone(state.pendingPhone)),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              '1. Tap "Open Telegram Bot" and press Start.\n'
-              '2. Share your contact in Telegram to receive a 6-digit code.\n'
-              '3. Enter the code below within ${state.ttlMinutes} minutes.',
+              l10n.telegramInstructions(state.ttlMinutes),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             if (!state.botReady)
-              const InfoBanner(
+              InfoBanner(
                 tone: BannerTone.warning,
-                message:
-                    'Telegram bot is not configured on the server yet. Ask an admin to set TELEGRAM_BOT_TOKEN and TELEGRAM_BOT_USERNAME in backend/.env.',
+                message: l10n.telegramBotNotConfigured,
               )
             else ...[
               FilledButton.icon(
                 onPressed: expired || state.botLink.isEmpty ? null : _openBot,
                 icon: const Icon(Icons.send_rounded),
-                label: const Text('Open Telegram Bot'),
+                label: Text(l10n.telegramOpenBot),
               ),
               if (state.devMode) ...[
                 const SizedBox(height: 10),
-                const InfoBanner(
+                InfoBanner(
                   tone: BannerTone.info,
-                  message:
-                      'Dev mode is active: tapping Start in the bot sends a test code without checking your shared phone contact.',
+                  message: l10n.telegramDevModeNote,
                 ),
               ],
             ],
             const SizedBox(height: 12),
             if (expired)
-              const InfoBanner(
+              InfoBanner(
                 tone: BannerTone.warning,
-                message: 'This verification code has expired. Please start again.',
+                message: l10n.telegramCodeExpired,
               )
             else
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
                     state.codeSent
@@ -176,8 +186,8 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
                   Expanded(
                     child: Text(
                       state.codeSent
-                          ? 'Code sent — check Telegram!'
-                          : 'Waiting for Telegram confirmation…',
+                          ? l10n.telegramCodeSent
+                          : l10n.telegramWaiting,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: state.codeSent
@@ -189,15 +199,19 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
                       ),
                     ),
                   ),
-                  if (countdown.isNotEmpty)
+                  if (countdown.isNotEmpty) ...[
+                    const SizedBox(width: 8),
                     Text(
                       countdown,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Colors.grey.shade700,
                       ),
                     ),
+                  ],
                 ],
               ),
             const SizedBox(height: 14),
@@ -214,8 +228,8 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
               ),
               autofillHints: const [AutofillHints.oneTimeCode],
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: const InputDecoration(
-                labelText: '6-digit code',
+              decoration: InputDecoration(
+                labelText: l10n.telegramCodeLabel,
                 counterText: '',
               ),
               onSubmitted: (_) => _submit(),
@@ -233,23 +247,26 @@ class _TelegramVerifyCardState extends State<TelegramVerifyCard> {
                       width: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(widget.confirmLabel),
+                  : Text(widget.confirmLabel ?? l10n.telegramVerifyCode),
             ),
             const SizedBox(height: 8),
             Wrap(
               alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
               children: [
                 if (widget.onRestart != null)
                   TextButton(
                     onPressed: widget.confirming ? null : widget.onRestart,
-                    child: const Text('Start again'),
+                    child: Text(l10n.telegramStartAgain),
                   ),
                 if (widget.onChangeDetails != null)
                   TextButton(
                     onPressed: widget.confirming
                         ? null
                         : widget.onChangeDetails,
-                    child: Text(widget.changeDetailsLabel),
+                    child: Text(
+                      widget.changeDetailsLabel ?? l10n.telegramEditDetails,
+                    ),
                   ),
               ],
             ),

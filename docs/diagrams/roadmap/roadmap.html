@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BTB Price Guide - User and Moderator Roadmap</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { width: 2400px; background: #f1f5f9; font-family: "Segoe UI", "Noto Sans Khmer", Arial, sans-serif; color: #0f172a; padding: 40px 48px 48px; }
+  header { background: linear-gradient(100deg, #1e3a8a, #0f766e); color: #fff; border-radius: 20px; padding: 28px 40px; display: flex; justify-content: space-between; align-items: center; }
+  header h1 { font-size: 44px; letter-spacing: .3px; }
+  header p { font-size: 20px; opacity: .92; margin-top: 6px; }
+  .legend { display: flex; gap: 18px; font-size: 17px; align-items: center; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; background: rgba(255,255,255,.15); padding: 8px 14px; border-radius: 999px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+
+  .lane { margin-top: 26px; border-radius: 20px; padding: 18px 22px 22px; border: 3px solid; }
+  .lane.user { background: #eff6ff; border-color: #3b82f6; }
+  .lane.driver { background: #ecfdf5; border-color: #10b981; }
+  .lane.mod { background: #fff7ed; border-color: #f97316; }
+  .lane-title { display: flex; align-items: center; gap: 14px; font-size: 30px; font-weight: 800; margin-bottom: 14px; }
+  .lane-title small { font-size: 18px; font-weight: 500; color: #475569; }
+  .badge-lane { padding: 6px 18px; border-radius: 999px; color: #fff; font-size: 20px; }
+  .user .badge-lane { background: #2563eb; } .driver .badge-lane { background: #059669; } .mod .badge-lane { background: #ea580c; }
+
+  .row { display: grid; grid-template-columns: repeat(8, 1fr); gap: 34px; }
+  .card { position: relative; background: #fff; border-radius: 16px; padding: 14px 14px 12px; box-shadow: 0 3px 10px rgba(15,23,42,.12); display: flex; flex-direction: column; min-height: 392px; border-top: 8px solid; }
+  .user .card { border-top-color: #3b82f6; } .driver .card { border-top-color: #10b981; } .mod .card { border-top-color: #f97316; }
+  .card:not(:last-child)::after { content: "\25B6"; position: absolute; right: -29px; top: 50%; font-size: 22px; color: #64748b; }
+  .num { position: absolute; top: -22px; left: 12px; width: 38px; height: 38px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 20px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; }
+  .user .num { background: #2563eb; } .driver .num { background: #059669; } .mod .num { background: #ea580c; }
+  .card h3 { font-size: 21px; margin: 10px 0 4px 0; line-height: 1.2; padding-right: 40px; }
+  .ico { font-size: 30px; position: absolute; top: 8px; right: 12px; }
+  .chip { display: inline-block; font-family: Consolas, monospace; font-size: 14px; background: #e2e8f0; color: #334155; padding: 2px 8px; border-radius: 6px; margin: 2px 0 8px; align-self: flex-start; }
+  .card ul { padding-left: 18px; font-size: 16px; line-height: 1.38; color: #1e293b; }
+  .card li { margin-bottom: 3px; }
+  .tip { margin-top: auto; background: #fef9c3; border-left: 5px solid #eab308; border-radius: 8px; padding: 7px 9px; font-size: 14.5px; line-height: 1.32; color: #713f12; }
+  .tip b { color: #854d0e; }
+  .new { position: absolute; top: -12px; right: 10px; background: #16a34a; color: #fff; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; letter-spacing: .5px; }
+  .card.isnew { outline: 3px solid #22c55e; }
+
+  .band { margin: 26px 0 0; background: #fff; border: 3px dashed #94a3b8; border-radius: 18px; padding: 14px 20px 16px; }
+  .band h2 { font-size: 24px; margin-bottom: 10px; color: #334155; }
+  .pills { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+  .pill { background: #f8fafc; border: 2px solid #cbd5e1; border-radius: 14px; padding: 10px 14px; font-size: 17px; line-height: 1.35; }
+  .pill b { display: block; font-size: 18px; margin-bottom: 2px; }
+  .pill .up { color: #16a34a; font-weight: 800; } .pill .down { color: #2563eb; font-weight: 800; }
+  .pill.n { border-color: #22c55e; background: #f0fdf4; }
+
+  .bottom { display: grid; grid-template-columns: 1.15fr 1.1fr 1fr; gap: 24px; margin-top: 26px; }
+  .panel { background: #fff; border-radius: 18px; padding: 18px 22px; box-shadow: 0 3px 10px rgba(15,23,42,.12); }
+  .panel h2 { font-size: 26px; margin-bottom: 10px; }
+  .flow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 16px; margin: 6px 0 12px; }
+  .flow .l { font-weight: 800; width: 150px; color: #334155; }
+  .st { padding: 4px 11px; border-radius: 999px; color: #fff; font-weight: 700; font-size: 15px; }
+  .arr { color: #64748b; font-weight: 800; }
+  .s-wait { background: #f59e0b; } .s-ok { background: #16a34a; } .s-old { background: #64748b; } .s-bad { background: #dc2626; } .s-blue { background: #2563eb; } .s-end { background: #7c3aed; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { border: 1px solid #cbd5e1; padding: 6px 8px; text-align: center; }
+  th { background: #e2e8f0; } td:first-child { text-align: left; font-weight: 600; }
+  .y { color: #16a34a; font-weight: 800; } .no { color: #dc2626; font-weight: 800; } .p { color: #d97706; font-weight: 800; }
+  .changes li, .tips li { font-size: 16.5px; line-height: 1.42; margin-bottom: 5px; margin-left: 20px; }
+  .tag { display: inline-block; background: #16a34a; color: #fff; font-size: 12.5px; font-weight: 800; padding: 1px 8px; border-radius: 999px; margin-right: 4px; }
+  .tag.chg { background: #0ea5e9; }
+  footer { margin-top: 18px; text-align: center; color: #64748b; font-size: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>BTB Price Guide &mdash; How the Project Works</h1>
+    <p>Roadmap for a User (visitor, contributor, tuk-tuk driver) and a Moderator &nbsp;|&nbsp; Battambang community price guide + tuk-tuk booking</p>
+  </div>
+  <div class="legend">
+    <span><i class="dot" style="background:#3b82f6"></i> User</span>
+    <span><i class="dot" style="background:#10b981"></i> Driver</span>
+    <span><i class="dot" style="background:#f97316"></i> Moderator</span>
+    <span><i class="dot" style="background:#facc15"></i> Tip</span>
+    <span><i class="dot" style="background:#22c55e"></i> NEW / changed</span>
+  </div>
+</header>
+
+<!-- USER LANE -->
+<section class="lane user">
+  <div class="lane-title"><span class="badge-lane">USER</span> Visitor &rarr; Contributor journey <small>Read prices for free, sign up with Telegram to add prices</small></div>
+  <div class="row" id="userRow"></div>
+</section>
+
+<!-- DRIVER / BOOKING LANE -->
+<section class="lane driver">
+  <div class="lane-title"><span class="badge-lane">TUK-TUK</span> Booking &amp; Driver journey <small>Visitors book a driver &bull; drivers use the web or the Flutter mobile app (English / Khmer)</small></div>
+  <div class="row" id="driverRow"></div>
+</section>
+
+<!-- HANDOFFS -->
+<section class="band">
+  <h2>&#8645; Hand-offs: where the User side and the Moderator side meet</h2>
+  <div class="pills">
+    <div class="pill"><b><span class="down">&#9660; Price submitted</span></b>Saved as <i>pending</i> and appears in the moderator <b style="display:inline">Review queue</b>; moderators get a bell notification.</div>
+    <div class="pill"><b><span class="up">&#9650; Price reviewed</span></b>Approved or rejected; the submitter is notified and the price goes live (or not).</div>
+    <div class="pill"><b><span class="down">&#9660; Driver application</span></b>Driver uploads ID + vehicle; it waits on the moderator <b style="display:inline">Drivers</b> page.</div>
+    <div class="pill n"><b><span class="down">&#9660; Destination request</span> <span class="tag">NEW</span></b>Approved driver suggests a place; it waits in <b style="display:inline">Destinations &rarr; Requests</b>.</div>
+    <div class="pill n"><b><span class="up">&#9650; Request decision</span> <span class="tag">NEW</span></b>Approved / rejected; driver is notified and an approved place is added to the driver's routes.</div>
+  </div>
+</section>
+
+<!-- MODERATOR LANE -->
+<section class="lane mod" style="margin-top:26px">
+  <div class="lane-title"><span class="badge-lane">MODERATOR</span> Admin journey <small>Only <code>is_superuser</code> or <code>role = admin</code> can open /manage</small></div>
+  <div class="row" id="modRow"></div>
+</section>
+
+<!-- BOTTOM -->
+<section class="bottom">
+  <div class="panel">
+    <h2>&#128260; Status cheat sheet (the lifecycles)</h2>
+    <div class="flow"><span class="l">Price</span><span class="st s-wait">pending</span><span class="arr">&rarr;</span><span class="st s-ok">current</span><span class="arr">&rarr;</span><span class="st s-old">outdated</span> <span class="arr">&nbsp;or pending &rarr;</span><span class="st s-bad">rejected</span></div>
+    <div class="flow"><span class="l">Freshness</span><span class="st s-ok">0-30 d recently verified</span><span class="st s-blue">31-90 getting old</span><span class="st s-wait">91-180 recheck</span><span class="st s-bad">&gt;180 possibly outdated</span></div>
+    <div class="flow"><span class="l">Booking</span><span class="st s-wait">pending</span><span class="arr">&rarr;</span><span class="st s-blue">accepted</span><span class="arr">&rarr;</span><span class="st s-ok">confirmed</span><span class="arr">&rarr;</span><span class="st s-end">completed</span></div>
+    <div class="flow"><span class="l"></span><span class="arr">side exits:</span><span class="st s-bad">rejected</span><span class="st s-old">cancelled</span><span class="st s-old">expired (30-min hold)</span></div>
+    <div class="flow"><span class="l">Driver</span><span class="st s-wait">pending</span><span class="arr">&rarr;</span><span class="st s-ok">approved</span><span class="arr">&nbsp;or</span><span class="st s-bad">rejected</span><span class="st s-old">suspended</span></div>
+    <div class="flow"><span class="l">Destination request <span class="tag">NEW</span></span><span class="st s-wait">pending</span><span class="arr">&rarr;</span><span class="st s-ok">approved (new / linked)</span><span class="arr">&nbsp;or</span><span class="st s-bad">rejected</span></div>
+  </div>
+
+  <div class="panel">
+    <h2>&#128274; Who can do what</h2>
+    <table>
+      <tr><th></th><th>Visitor</th><th>Contributor (phone verified)</th><th>Approved driver</th><th>Moderator</th></tr>
+      <tr><td>Browse items, prices, destinations</td><td class="y">&#10003;</td><td class="y">&#10003;</td><td class="y">&#10003;</td><td class="y">&#10003;</td></tr>
+      <tr><td>Submit price / rate / like / comment</td><td class="no">&#10007;</td><td class="y">&#10003;</td><td class="y">&#10003;</td><td class="y">&#10003;</td></tr>
+      <tr><td>Book a tuk-tuk</td><td class="no">&#10007;</td><td class="y">&#10003;</td><td class="y">&#10003;</td><td class="y">&#10003;</td></tr>
+      <tr><td>Accept / complete bookings</td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="y">&#10003;</td><td class="no">&#10007;</td></tr>
+      <tr><td>Suggest a destination <span class="tag">NEW</span></td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="y">&#10003;</td><td class="no">&#10007;</td></tr>
+      <tr><td>Approve prices, drivers, requests</td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="y">&#10003;</td></tr>
+      <tr><td>Manage catalog, users, banners</td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="no">&#10007;</td><td class="y">&#10003;</td></tr>
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>&#127381; What changed since the last review</h2>
+    <ul class="changes">
+      <li><span class="tag">NEW</span><b>Destination requests</b>: drivers suggest places, moderators approve (create or link) or reject. New table <code>DestinationRequest</code>.</li>
+      <li><span class="tag chg">CHG</span><b>Destination</b> now has address, latitude/longitude, case-insensitive unique names, <code>updated_at</code>.</li>
+      <li><span class="tag chg">CHG</span><b>Driver routes</b> carry their own fare and duration (15-720 min) plus a <code>destinations_version</code> check against stale saves (409).</li>
+      <li><span class="tag">NEW</span>Two notification kinds, dashboard badge for pending requests, "Suggest destination" nav link for approved drivers.</li>
+      <li><span class="tag chg">CHG</span>Mobile driver app is bilingual (English / Khmer, Noto Sans Khmer) and has destination requests.</li>
+      <li><span class="tag chg">CHG</span>Navbar search box removed; item cards redesigned (photo + description slot, equal heights). CI workflow added.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="bottom" style="grid-template-columns: 1fr 1fr 1fr;">
+  <div class="panel">
+    <h2>&#128161; Tips to understand the project fast</h2>
+    <ul class="tips">
+      <li><b>Start with the money flow:</b> Submit &rarr; Pending &rarr; Moderator approves &rarr; Current price. Everything else supports this loop.</li>
+      <li><b>One current price per (item, place).</b> Approving a new price demotes the old one to <i>outdated</i>; nothing is ever deleted.</li>
+      <li><b>Two "status" columns:</b> <code>status</code> (pending / approved / rejected) is for statistics; <code>price_status</code> (pending / current / outdated / rejected) drives freshness.</li>
+      <li><b>Phone verification is the trust gate</b> &mdash; no account exists until the Telegram 6-digit code is confirmed.</li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>&#128193; Where things live in the code</h2>
+    <ul class="tips">
+      <li><code>backend/accounts</code> users, Telegram OTP, notifications &nbsp;|&nbsp; <code>backend/catalog</code> items, places, ratings</li>
+      <li><code>backend/prices</code> submissions, moderation, fair price &nbsp;|&nbsp; <code>backend/bookings</code> destinations, drivers, bookings</li>
+      <li><code>backend/web</code> homepage + <code>/api/manage/*</code> &nbsp;|&nbsp; <code>frontend/src/pages</code> user pages, <code>pages/manage</code> moderator pages</li>
+      <li><code>frontend/src/routes</code> guards: Protected, ApprovedDriver, Moderator &nbsp;|&nbsp; <code>mobile-driver/lib</code> Flutter driver app</li>
+      <li>Full docs: <code>docs/API.md</code>, <code>docs/ARCHITECTURE.md</code>, <code>docs/diagrams/png</code></li>
+    </ul>
+  </div>
+  <div class="panel">
+    <h2>&#128295; Handy limits to remember</h2>
+    <ul class="tips">
+      <li>Price photo &le; 5 MB (JPG / PNG / WebP); 30 submissions per hour; 5 Telegram code attempts.</li>
+      <li>Fair-price verdict needs &ge; 3 reports and data &le; 30 days old, else "unknown".</li>
+      <li>Booking: max 3 pending per visitor, 15-min minimum notice, 30-min hold; phone numbers appear only when <i>confirmed</i>.</li>
+      <li>Destination requests: max 5 pending per driver, 10 per hour; duplicate hint if a name matches or a place is within 500 m.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>Generated from the Django models, API routes and React / Flutter sources of d:\jcode\BTB_price &mdash; green items are new since the previous diagrams.</footer>
+
+<script>
+const user = [
+  {i:"🔎", t:"Browse & search", c:"/  /browse  /search", b:["See every item with 90-day min / max / average price","Filter by category, area, place; sort by price or rating","Open an item for price history and photos"], tip:"<b>Tip:</b> prices are community-reported, so check the freshness date and report count."},
+  {i:"⚖️", t:"Check a fair price", c:"/items/:id", b:["Enter the price you were quoted","System answers cheap / normal / overpriced","Uses approved prices from the area or place"], tip:"<b>Tip:</b> \"unknown\" means fewer than 3 reports or data older than 30 days."},
+  {i:"📝", t:"Register (2 steps)", c:"/register", b:["Enter username, phone, password","Open the Telegram bot link and share your contact","Bot sends a 6-digit code"], tip:"<b>Tip:</b> no account is created until the code is confirmed."},
+  {i:"🔐", t:"Verify & log in", c:"/login  /profile", b:["Log in with phone or username","Session cookie + CSRF, no tokens in the browser","Choose Khmer or English anytime"], tip:"<b>Tip:</b> only phone-verified users can submit prices or book."},
+  {i:"💰", t:"Submit a price", c:"/submit", b:["Pick an item or type a new name","Pick a place or suggest a new one (with map pin)","Price, currency, date, optional photo"], tip:"<b>Tip:</b> a receipt photo helps the moderator approve faster."},
+  {i:"📋", t:"Track my prices", c:"/my-prices", b:["See pending, approved, rejected","Bell shows the moderator's decision","Rejected? read the reason and resubmit"], tip:"<b>Tip:</b> only approved prices appear to the public."},
+  {i:"⭐", t:"Engage with prices", c:"item + price pages", b:["Rate items 1-5 stars","Like and comment on approved prices","Press \"still correct\" to confirm a current price"], tip:"<b>Tip:</b> top-rated needs 3+ ratings and 4.0+ average."},
+  {i:"🛺", t:"Need a ride?", c:"/destinations", b:["Browse Battambang attractions","Continue with the booking journey below"], tip:"<b>Tip:</b> destination pages now show the address and each driver's duration."}
+];
+const driver = [
+  {i:"📍", t:"Pick a destination", c:"/destinations/:id", b:["See address, suggested fare and duration","Drivers list shows fare, ~minutes and live availability"], tip:"<b>Tip:</b> choose date and time first to see who is free.", chg:true},
+  {i:"📨", t:"Request a driver", c:"POST /api/bookings/", b:["Needs a verified phone","Passengers, pickup place, message","Creates a pending request (30-min hold)"], tip:"<b>Tip:</b> max 3 pending requests at once."},
+  {i:"✅", t:"Driver replies, you confirm", c:"/my-bookings", b:["Driver accepts with a quoted fare or rejects","You confirm to lock the agreed fare","Phone numbers are revealed only now"], tip:"<b>Tip:</b> unanswered holds expire automatically."},
+  {i:"🏁", t:"Ride completed", c:"driver marks complete", b:["Driver sets the booking to completed","Either side can cancel before then (with a reason)"], tip:"<b>Tip:</b> the 7 states are on the cheat sheet below."},
+  {i:"🪪", t:"Driver: apply", c:"mobile app / web", b:["Register via Telegram, then apply","Upload ID document, vehicle, photo","Moderator approves, rejects or suspends"], tip:"<b>Tip:</b> the ID document is private; only you and moderators can open it."},
+  {i:"🗺️", t:"Driver: set routes", c:"mobile Availability", b:["Choose the destinations you serve","Set your own fare and duration (15-720 min)","Block days off with blocked slots"], tip:"<b>Tip:</b> if the route list changed elsewhere you get a 409; reload and retry.", chg:true},
+  {i:"➕", t:"Driver: suggest a place", c:"/driver/destination-requests", b:["Name EN/KM, area, address, map pin, fare, note, photo","Duplicates of official places are blocked","Withdraw a pending request any time"], tip:"<b>Tip:</b> limit is 5 pending requests; moderator reply arrives as a notification.", isnew:true},
+  {i:"📲", t:"Driver: handle bookings", c:"mobile Bookings", b:["Inbox of assigned bookings","Accept, reject or complete","App works in English and Khmer"], tip:"<b>Tip:</b> language is saved on the device and in your profile.", chg:true}
+];
+const mod = [
+  {i:"🧭", t:"Log in & read the dashboard", c:"/manage", b:["Today's submissions, pending queue, 14-day chart","Freshness counts and recent confirmations","Badge for pending destination requests"], tip:"<b>Tip:</b> the bell in the top bar links straight to the review queue.", chg:true},
+  {i:"📥", t:"Open the review queue", c:"/manage/review", b:["Oldest pending first","Flags: outlier price, duplicate, new item, new place","See photo, user and location"], tip:"<b>Tip:</b> flagged prices need an explicit \"confirm flagged\" to approve."},
+  {i:"⚖️", t:"Edit, approve or reject", c:"approve / reject", b:["Fix item, place, price, date if needed","Approve: becomes the current price, old one outdated","Reject with a reason shown to the user"], tip:"<b>Tip:</b> link a typed item name to a real item before approving."},
+  {i:"🕓", t:"Keep prices fresh", c:"/manage price history", b:["Filter by status and freshness tier","Re-verify a current price without changing it","Review visitor confirmations"], tip:"<b>Tip:</b> re-verify instead of re-entering; the audit trail is kept."},
+  {i:"🗂️", t:"Manage catalog & banners", c:"/manage/catalog  /banners", b:["Categories, units, items, areas, places","Approve places suggested by users","Homepage banners and order"], tip:"<b>Tip:</b> in-use records return 409; deactivate the item instead of deleting."},
+  {i:"👥", t:"Users & comments", c:"/manage/users  /comments", b:["Filter verified / unverified / moderators","Activate or deactivate accounts","Remove abusive comments"], tip:"<b>Tip:</b> you cannot deactivate yourself or a superuser."},
+  {i:"🚕", t:"Review drivers", c:"/manage/drivers", b:["Approve, reject or suspend (reason required)","Approved drivers become visible to visitors","Read-only list of all bookings"], tip:"<b>Tip:</b> check the ID document before approving."},
+  {i:"🏛️", t:"Destinations & requests", c:"/manage/destinations?tab=requests", b:["Manage official destinations (address, GPS)","Review driver requests with duplicate hints","Approve: create new or link existing; or reject"], tip:"<b>Tip:</b> prefer \"link existing\" when a duplicate hint matches; it never overwrites the record.", isnew:true}
+];
+function render(id, arr){
+  const el = document.getElementById(id);
+  arr.forEach((s, n) => {
+    const d = document.createElement("div");
+    d.className = "card" + (s.isnew ? " isnew" : "");
+    d.innerHTML =
+      `<div class="num">${n+1}</div>` +
+      (s.isnew ? `<div class="new">NEW</div>` : (s.chg ? `<div class="new" style="background:#0ea5e9">UPDATED</div>` : "")) +
+      `<div class="ico">${s.i}</div><h3>${s.t}</h3><div class="chip">${s.c}</div>` +
+      `<ul>${s.b.map(x => `<li>${x}</li>`).join("")}</ul><div class="tip">${s.tip}</div>`;
+    el.appendChild(d);
+  });
+}
+render("userRow", user); render("driverRow", driver); render("modRow", mod);
+</script>
+</body>
+</html>

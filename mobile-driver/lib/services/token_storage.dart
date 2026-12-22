@@ -13,11 +13,16 @@ abstract class TokenStorage {
   Future<String?> readBaseUrl();
   Future<void> writeBaseUrl(String baseUrl);
   Future<void> deleteBaseUrl();
+
+  Future<String?> readLanguage();
+  Future<void> writeLanguage(String code);
+  Future<void> deleteLanguage();
 }
 
 class SharedPreferencesTokenStorage implements TokenStorage {
   static const _tokenKey = 'btb_driver_auth_token';
   static const _baseUrlKey = 'btb_driver_api_base_url';
+  static const _languageKey = 'btb_driver_language';
 
   @override
   Future<String?> readToken() async {
@@ -54,14 +59,33 @@ class SharedPreferencesTokenStorage implements TokenStorage {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_baseUrlKey);
   }
+
+  @override
+  Future<String?> readLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_languageKey);
+  }
+
+  @override
+  Future<void> writeLanguage(String code) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_languageKey, code);
+  }
+
+  @override
+  Future<void> deleteLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_languageKey);
+  }
 }
 
 /// Simple in-memory implementation used by automated unit and widget tests.
 class MemoryTokenStorage implements TokenStorage {
-  MemoryTokenStorage({this.token, this.baseUrl});
+  MemoryTokenStorage({this.token, this.baseUrl, this.language});
 
   String? token;
   String? baseUrl;
+  String? language;
 
   @override
   Future<String?> readToken() async => token;
@@ -87,5 +111,18 @@ class MemoryTokenStorage implements TokenStorage {
   @override
   Future<void> deleteBaseUrl() async {
     baseUrl = null;
+  }
+
+  @override
+  Future<String?> readLanguage() async => language;
+
+  @override
+  Future<void> writeLanguage(String code) async {
+    language = code;
+  }
+
+  @override
+  Future<void> deleteLanguage() async {
+    language = null;
   }
 }

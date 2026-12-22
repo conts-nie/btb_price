@@ -25,3 +25,12 @@ export const cancelBooking = (id, reason = "") =>
   api
     .post(`/bookings/${id}/cancel/`, reason.trim() ? { reason: reason.trim() } : {})
     .then((res) => res.data);
+
+export const getMyDestinationRequests = (params = {}) =>
+  api.get("/bookings/driver/destination-requests/", { params }).then((res) => res.data);
+
+export const createDestinationRequest = (payload) =>
+  api.post("/bookings/driver/destination-requests/", payload).then((res) => res.data);
+
+export const deleteDestinationRequest = (id) =>
+  api.delete(`/bookings/driver/destination-requests/${id}/`).then((res) => res.data);

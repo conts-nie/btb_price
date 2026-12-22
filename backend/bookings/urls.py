@@ -18,6 +18,14 @@ urlpatterns = [
     path("driver/profile/", views.DriverProfileView.as_view()),
     path("driver/apply/", views.DriverApplyView.as_view()),
     path("driver/destinations/", views.DriverDestinationsView.as_view()),
+    path(
+        "driver/destination-requests/",
+        views.DriverDestinationRequestListCreateView.as_view(),
+    ),
+    path(
+        "driver/destination-requests/<int:pk>/",
+        views.DriverDestinationRequestDetailView.as_view(),
+    ),
     path("driver/blocked-slots/", views.DriverBlockedSlotListCreateView.as_view()),
     path("driver/blocked-slots/<int:pk>/", views.DriverBlockedSlotDeleteView.as_view()),
     path("driver/bookings/", views.DriverBookingsListView.as_view()),

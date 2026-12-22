@@ -225,6 +225,12 @@ export function DestinationDetailPage() {
               )}
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-foreground">{destName}</h1>
+            {destination.address && (
+              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <MapPin size={13} className="shrink-0" aria-hidden="true" />
+                <span>{destination.address}</span>
+              </p>
+            )}
             {destDesc && <p className="text-sm leading-relaxed text-muted-foreground">{destDesc}</p>}
             {destination.directions_url && (
               <Button asChild variant="outline" size="sm">
@@ -338,6 +344,8 @@ export function DestinationDetailPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {drivers.map((driver) => {
               const fare = driver.default_fare_riel || destination.suggested_fare_riel;
+              const driverDuration =
+                driver.estimated_duration_minutes || destination.estimated_duration_minutes;
               const isAvailable = driver.is_available === true;
               const isUnavailable = hasSlot && driver.is_available === false;
               return (
@@ -406,6 +414,11 @@ export function DestinationDetailPage() {
                           </div>
                         ) : (
                           <div className="text-muted-foreground">{t("bookings.fareOnAccept")}</div>
+                        )}
+                        {driverDuration && (
+                          <div className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                            <Clock size={12} aria-hidden="true" /> ~{driverDuration} min
+                          </div>
                         )}
                         {!hasSlot && (
                           <div className="text-[11px] text-muted-foreground">

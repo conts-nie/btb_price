@@ -131,6 +131,11 @@ class Notification(models.Model):
         NEW_COMMENT = "new_comment", "New comment"
         DRIVER_APPLICATION = "driver_application", "New driver application"
         DRIVER_REVIEWED = "driver_reviewed", "Driver application reviewed"
+        DESTINATION_REQUESTED = "destination_requested", "New destination request"
+        DESTINATION_REQUEST_REVIEWED = (
+            "destination_request_reviewed",
+            "Destination request reviewed",
+        )
         BOOKING_REQUESTED = "booking_requested", "New booking request"
         BOOKING_RESPONDED = "booking_responded", "Driver responded to booking"
         BOOKING_CONFIRMED = "booking_confirmed", "Booking confirmed"

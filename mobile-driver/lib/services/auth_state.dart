@@ -1,9 +1,13 @@
+import 'dart:ui';
+
+import 'package:btb_driver/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../config.dart';
 import '../models/models.dart';
 import 'api_client.dart';
+import 'locale_controller.dart';
 import 'token_storage.dart';
 
 /// App-wide session & driver profile state backed by [ApiClient] and [TokenStorage].
@@ -12,7 +16,9 @@ class AuthState extends ChangeNotifier {
     TokenStorage? storage,
     http.Client? httpClient,
     String? initialBaseUrl,
+    String Function()? languageCode,
   }) : _storage = storage ?? SharedPreferencesTokenStorage(),
+       _languageCode = languageCode,
        _baseUrl = AppConfig.normalizeBaseUrl(
          initialBaseUrl ?? AppConfig.defaultBaseUrl,
        ) {
@@ -20,10 +26,13 @@ class AuthState extends ChangeNotifier {
       baseUrl: _baseUrl,
       httpClient: httpClient,
       onUnauthorized: handleUnauthorized,
+      languageCode: _currentLanguageCode,
     );
   }
 
   final TokenStorage _storage;
+  final String Function()? _languageCode;
+  LocaleController? _localeController;
   late final ApiClient _api;
 
   String _baseUrl;
@@ -33,6 +42,7 @@ class AuthState extends ChangeNotifier {
   bool _initialized = false;
   String? _sessionNotice;
 
+  TokenStorage get storage => _storage;
   ApiClient get api => _api;
   String get baseUrl => _baseUrl;
   String? get token => _token;
@@ -41,6 +51,18 @@ class AuthState extends ChangeNotifier {
   bool get initialized => _initialized;
   bool get isAuthenticated => _token != null && _user != null;
   String? get sessionNotice => _sessionNotice;
+
+  void attachLocaleController(LocaleController? controller) {
+    _localeController = controller;
+  }
+
+  String _currentLanguageCode() {
+    final code = _localeController?.code ?? _languageCode?.call() ?? 'en';
+    return (code == 'km' || code == 'en') ? code : 'en';
+  }
+
+  AppLocalizations get _l10n =>
+      lookupAppLocalizations(Locale(_currentLanguageCode()));
 
   void clearSessionNotice() {
     if (_sessionNotice != null) {
@@ -65,11 +87,10 @@ class AuthState extends ChangeNotifier {
         try {
           _user = await _api.getMe();
           _driverProfile = await _api.getDriverProfile();
+          await _localeController?.syncWithAuthenticatedUser(this);
         } on ApiException catch (err) {
           if (err.isUnauthorized) {
-            await _clearLocalSession(
-              notice: 'Your session expired. Please log in again.',
-            );
+            await _clearLocalSession(notice: _l10n.errorSessionExpired);
           } else {
             // Keep the token cleared if startup check fails so the driver can
             // adjust the Server URL and retry cleanly.
@@ -117,14 +138,14 @@ class AuthState extends ChangeNotifier {
     required String phone,
     required String password,
     String email = '',
-    String language = 'en',
+    String? language,
   }) {
     return _api.mobileRegisterStart(
       username: username.trim(),
       phone: phone.trim(),
       password: password,
       email: email.trim(),
-      language: language,
+      language: language ?? _currentLanguageCode(),
     );
   }
 
@@ -161,6 +182,7 @@ class AuthState extends ChangeNotifier {
         _driverProfile = null;
       }
     }
+    await _localeController?.syncWithAuthenticatedUser(this);
     notifyListeners();
   }
 
@@ -195,7 +217,7 @@ class AuthState extends ChangeNotifier {
 
   void handleUnauthorized() {
     if (_token == null && _user == null) return;
-    _clearLocalSession(notice: 'Your session expired. Please log in again.');
+    _clearLocalSession(notice: _l10n.errorSessionExpired);
     notifyListeners();
   }
 

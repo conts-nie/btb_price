@@ -145,30 +145,16 @@ export function ItemCard({ item, onRated }) {
   const hasDescription = Boolean(description);
 
   return (
-    <Link to={`/items/${item.id}`} className="group block self-start">
-      <Card className="flex flex-col overflow-hidden transition-all hover:border-zinc-400 hover:shadow-md">
-        {hasDescription && item.latest_photo ? (
+    <Link to={`/items/${item.id}`} className="group block h-full">
+      <Card className="flex h-full flex-col overflow-hidden transition-all hover:border-zinc-400 hover:shadow-md">
+        <div
+          className="flex flex-row items-start gap-3 border-b border-border bg-muted/20 p-3"
+          data-testid="item-card-media-desc"
+        >
           <div
-            className="flex flex-col gap-3 border-b border-border bg-muted/20 p-3 sm:flex-row sm:items-start"
-            data-testid="item-card-media-desc"
+            className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted xl:h-24 xl:w-24"
+            data-testid="item-card-media"
           >
-            <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden rounded-md bg-muted sm:h-24 sm:w-28 sm:aspect-auto">
-              <img
-                src={item.latest_photo}
-                alt={itemName}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-              />
-            </div>
-            <PriceDescription
-              text={description}
-              clamp
-              stopLinkNavigation
-              className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground"
-            />
-          </div>
-        ) : !hasDescription ? (
-          <div className="relative flex aspect-[16/10] items-center justify-center overflow-hidden bg-muted">
             {item.latest_photo ? (
               <img
                 src={item.latest_photo}
@@ -177,10 +163,31 @@ export function ItemCard({ item, onRated }) {
                 className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
               />
             ) : (
-              <Package size={24} strokeWidth={2} className="text-muted-foreground/50" aria-hidden="true" />
+              <Package size={22} strokeWidth={2} className="text-muted-foreground/50" aria-hidden="true" />
             )}
           </div>
-        ) : null}
+
+          <div
+            className="flex min-h-20 min-w-0 flex-1 flex-col justify-start xl:min-h-24"
+            data-testid="item-card-description-slot"
+          >
+            {hasDescription ? (
+              <PriceDescription
+                text={description}
+                clamp
+                stopLinkNavigation
+                className="text-xs leading-relaxed text-muted-foreground"
+              />
+            ) : (
+              <p
+                className="text-xs italic leading-relaxed text-muted-foreground/70"
+                data-testid="item-card-no-description"
+              >
+                {t("itemCard.noDescription")}
+              </p>
+            )}
+          </div>
+        </div>
 
         <div className="flex flex-1 flex-col gap-2.5 p-4">
           <div className="flex flex-wrap gap-1.5">
@@ -208,15 +215,6 @@ export function ItemCard({ item, onRated }) {
             disabled={ratingBusy}
           />
           {ratingError && <p className="text-xs text-destructive">{ratingError}</p>}
-
-          {hasDescription && !item.latest_photo && (
-            <PriceDescription
-              text={description}
-              clamp
-              stopLinkNavigation
-              className="text-xs leading-relaxed text-muted-foreground"
-            />
-          )}
 
           <div className="mt-auto space-y-1.5 border-t border-border pt-3">
             <div className="text-base font-bold text-foreground">{priceText}</div>

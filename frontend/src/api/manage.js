@@ -77,8 +77,8 @@ export const suspendDriver = (id, reason) =>
 export const getManageBookings = (params = {}) =>
   api.get("/manage/bookings/", { params }).then((res) => res.data);
 
-export const getManageDestinations = () =>
-  api.get("/manage/destinations/").then((res) => res.data);
+export const getManageDestinations = (params = {}) =>
+  api.get("/manage/destinations/", { params }).then((res) => res.data);
 
 export const createManageDestination = (formData) =>
   api.post("/manage/destinations/", formData).then((res) => res.data);
@@ -88,3 +88,26 @@ export const updateManageDestination = (id, formData) =>
 
 export const deleteManageDestination = (id) =>
   api.delete(`/manage/destinations/${id}/`).then((res) => res.data);
+
+export const getManageDestinationRequests = (params = {}) =>
+  api.get("/manage/destination-requests/", { params }).then((res) => res.data);
+
+export const getManageDestinationRequest = (id) =>
+  api.get(`/manage/destination-requests/${id}/`).then((res) => res.data);
+
+export const approveManageDestinationRequest = (id, payload = {}) =>
+  api.post(`/manage/destination-requests/${id}/approve/`, payload).then((res) => {
+    window.dispatchEvent(new Event("btb:pending-count-changed"));
+    return res.data;
+  });
+
+export const rejectManageDestinationRequest = (id, reason = "") =>
+  api
+    .post(
+      `/manage/destination-requests/${id}/reject/`,
+      reason && reason.trim() ? { review_note: reason.trim() } : {}
+    )
+    .then((res) => {
+      window.dispatchEvent(new Event("btb:pending-count-changed"));
+      return res.data;
+    });

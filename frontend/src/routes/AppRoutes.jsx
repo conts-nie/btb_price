@@ -3,6 +3,7 @@ import { MainLayout } from "../layouts/MainLayout";
 import { ManageLayout } from "../layouts/ManageLayout";
 import { ProtectedRoute } from "./ProtectedRoute";
 import { ModeratorRoute } from "./ModeratorRoute";
+import { ApprovedDriverRoute } from "./ApprovedDriverRoute";
 
 import { HomePage } from "../pages/HomePage";
 import { BrowsePage } from "../pages/BrowsePage";
@@ -11,6 +12,7 @@ import { ItemDetailPage } from "../pages/ItemDetailPage";
 import { DestinationsPage } from "../pages/DestinationsPage";
 import { DestinationDetailPage } from "../pages/DestinationDetailPage";
 import { MyBookingsPage } from "../pages/MyBookingsPage";
+import { DriverDestinationRequestsPage } from "../pages/DriverDestinationRequestsPage";
 import { LoginPage } from "../pages/LoginPage";
 import { RegisterPage } from "../pages/RegisterPage";
 import { ProfilePage } from "../pages/ProfilePage";
@@ -45,6 +47,10 @@ export function AppRoutes() {
           <Route path="/submit" element={<SubmitPricePage />} />
           <Route path="/my-prices" element={<MySubmissionsPage />} />
           <Route path="/my-bookings" element={<MyBookingsPage />} />
+        </Route>
+
+        <Route element={<ApprovedDriverRoute />}>
+          <Route path="/driver/destination-requests" element={<DriverDestinationRequestsPage />} />
         </Route>
 
         <Route path="*" element={<NotFoundPage />} />
