@@ -1,0 +1,48 @@
+flowchart LR
+    M["Moderator / Admin"]
+    C["Contributor"]
+    V["Visitor"]
+
+    P21(("2.1 Manage Categories and Units"))
+    P22(("2.2 Manage Areas and Locations"))
+    P23(("2.3 Create or Update Item"))
+    P24(("2.4 Delete Item"))
+    P25(("2.5 List and Search Items"))
+    P26(("2.6 Rate Item"))
+
+    DC[("D3a Categories and Units")]
+    DA[("D3b Areas and Locations")]
+    DI[("D3c Items")]
+    D4[("D4 Price Submissions")]
+    D5[("D5 Item Ratings")]
+
+    M -->|"name_en, name_km"| P21
+    P21 <-->|"category, unit records"| DC
+    P21 -->|"result or 409 if in use"| M
+
+    M -->|"area, location, coordinates, approve flag"| P22
+    P22 <-->|"area, location records"| DA
+    P22 -->|"result or 409 if in use"| M
+
+    M -->|"name_en, name_km, category, unit, is_active"| P23
+    DC -->|"valid category, unit"| P23
+    P23 -->|"unique category + name check, save"| DI
+    P23 -->|"item or validation error"| M
+
+    M -->|"item id"| P24
+    P24 -->|"check references"| D4
+    P24 -->|"delete if unreferenced"| DI
+    P24 -->|"204 or 409 Conflict"| M
+
+    V -->|"search, category, area, location, sort, min_rating"| P25
+    M -->|"q, category, active filter"| P25
+    DI -->|"active items"| P25
+    D4 -->|"approved prices for 90-day stats"| P25
+    D5 -->|"rating avg and count"| P25
+    P25 -->|"item list or detail"| V
+    P25 -->|"manage item list"| M
+
+    C -->|"stars 1 to 5, or delete"| P26
+    P26 -->|"validate active item"| DI
+    P26 <-->|"one rating per user per item"| D5
+    P26 -->|"my_rating, rating_avg, is_top_rated"| C

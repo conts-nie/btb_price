@@ -78,7 +78,7 @@
 
   :lang(km) {
     font-family: "Noto Sans Khmer", "Inter", system-ui, sans-serif;
-    line-height: 1.75;
+    line-height: 1.7;
     letter-spacing: 0;
   }
 
@@ -92,9 +92,14 @@
 
   :lang(km) button,
   :lang(km) input,
-  :lang(km) select,
+  :lang(km) select {
+    font-family: "Noto Sans Khmer", "Inter", system-ui, sans-serif;
+    line-height: 1.4;
+  }
+
   :lang(km) textarea {
     font-family: "Noto Sans Khmer", "Inter", system-ui, sans-serif;
+    line-height: 1.65;
   }
 
   svg.lucide {

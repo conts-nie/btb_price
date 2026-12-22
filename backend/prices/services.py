@@ -1,6 +1,7 @@
 from datetime import timedelta
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Max
 from django.utils import timezone
 
 from accounts.notifications import (
@@ -8,10 +9,10 @@ from accounts.notifications import (
     notify_new_submission,
     notify_submission_reviewed,
 )
-from catalog.models import Location
+from catalog.models import Item, Location
 
-from .models import ModerationReview, PriceSubmission, SubmissionPhoto
-from .quality import evaluate_flags
+from .models import ModerationReview, PriceConfirmation, PriceSubmission, SubmissionPhoto
+from .quality import evaluate_flags, recheck_pending_duplicates_for
 
 HOURLY_SUBMISSION_LIMIT = 30
 
@@ -44,8 +45,18 @@ class Flagged(Exception):
         self.note = note
 
 
+class NotCurrentPrice(Exception):
+    """Only an active current approved price can be re-verified."""
+
+
 def clean_text(value):
     return " ".join((value or "").split())
+
+
+def clean_description(value):
+    if value is None:
+        return ""
+    return str(value).replace("\r\n", "\n").replace("\r", "\n").strip()
 
 
 def clean_target(category, item, suggested_name):
@@ -118,7 +129,7 @@ def recent_submission_count(user):
 def create_submission(
     user, price_riel, price_date, category=None, item=None, suggested_name="",
     location=None, new_place_area=None, new_place_name="", photo=None, photo_type="receipt",
-    new_place_latitude=None, new_place_longitude=None, new_place_address="",
+    new_place_latitude=None, new_place_longitude=None, new_place_address="", description="",
 ):
     if not user.can_submit_prices:
         raise PhoneNotVerified
@@ -138,8 +149,10 @@ def create_submission(
         user=user,
         price_riel=price_riel,
         price_date=price_date,
+        description=clean_description(description),
         source=PriceSubmission.Source.TEAM if user.is_moderator else PriceSubmission.Source.USER,
         status=PriceSubmission.Status.PENDING,
+        price_status=PriceSubmission.PriceStatus.PENDING,
     )
     if photo:
         SubmissionPhoto.objects.create(
@@ -155,14 +168,34 @@ def create_submission(
 def review_submission(
     submission_id, reviewer, decision, reason="", approve_place=False, confirm_flagged=False
 ):
-    """Approve or reject a pending price and record who decided. Used by the API and the admin."""
+    """Approve or reject a pending price and record who decided. Used by the API and the admin.
+
+    When approving, locks the parent Item before the submission inside a transaction so
+    concurrent approvals for the same (item, location) serialize safely: the previous
+    `current` price becomes `outdated` (never overwritten or deleted) and the newly
+    approved record becomes `current`.
+    """
     with transaction.atomic():
+        locked_item_id = None
+        if decision == PriceSubmission.Status.APPROVED:
+            locked_item_id = (
+                PriceSubmission.objects.filter(pk=submission_id)
+                .values_list("item_id", flat=True)
+                .first()
+            )
+            if locked_item_id is not None:
+                Item.objects.select_for_update().get(pk=locked_item_id)
+
         submission = PriceSubmission.objects.select_for_update().get(pk=submission_id)
         if submission.status != PriceSubmission.Status.PENDING:
             raise AlreadyReviewed(submission.status)
+
+        now = timezone.now()
         if decision == PriceSubmission.Status.APPROVED:
             if submission.item_id is None:
                 raise ItemRequired
+            if submission.item_id != locked_item_id:
+                Item.objects.select_for_update().get(pk=submission.item_id)
             location = submission.location
             if not location.is_approved:
                 if not approve_place:
@@ -176,11 +209,87 @@ def review_submission(
                 submission.is_duplicate = False
                 submission.flag_note = ""
                 reason = reason or "Flag checked and confirmed by the moderator."
+
+            # Preserve prior approved prices as historical `outdated` records.
+            PriceSubmission.objects.select_for_update().filter(
+                item_id=submission.item_id,
+                location_id=submission.location_id,
+                price_status=PriceSubmission.PriceStatus.CURRENT,
+            ).exclude(pk=submission.pk).update(
+                price_status=PriceSubmission.PriceStatus.OUTDATED
+            )
+            submission.price_status = PriceSubmission.PriceStatus.CURRENT
+            submission.verified_by = reviewer
+            submission.verified_at = now
+        else:
+            submission.price_status = PriceSubmission.PriceStatus.REJECTED
+
         submission.status = decision
-        submission.save(update_fields=["status", "is_outlier", "is_duplicate", "flag_note"])
+        submission.save(
+            update_fields=[
+                "status",
+                "price_status",
+                "verified_by",
+                "verified_at",
+                "is_outlier",
+                "is_duplicate",
+                "flag_note",
+            ]
+        )
         ModerationReview.objects.create(
             submission=submission, reviewer=reviewer, decision=decision, reason=reason
         )
+        if decision == PriceSubmission.Status.REJECTED:
+            recheck_pending_duplicates_for(submission)
         mark_submission_notifications_read(submission.pk)
         notify_submission_reviewed(submission, reviewer, decision, reason)
     return submission
+
+
+def reverify_price(submission_id, reviewer, reason=""):
+    """Refresh verification metadata on a current approved price without altering its amount."""
+    with transaction.atomic():
+        submission = PriceSubmission.objects.select_for_update().get(pk=submission_id)
+        if (
+            submission.status != PriceSubmission.Status.APPROVED
+            or submission.price_status != PriceSubmission.PriceStatus.CURRENT
+        ):
+            raise NotCurrentPrice
+        submission.verified_by = reviewer
+        submission.verified_at = timezone.now()
+        submission.save(update_fields=["verified_by", "verified_at"])
+        ModerationReview.objects.create(
+            submission=submission,
+            reviewer=reviewer,
+            decision=ModerationReview.Decision.APPROVED,
+            reason=reason or "Re-verified current price.",
+        )
+    return submission
+
+
+def confirm_price(submission_id, user):
+    """Record a single user confirmation on a visible current price.
+
+    Returns (created, confirmation_count, last_confirmed_at).
+    Never modifies the price amount, status, or admin verification date.
+    """
+    with transaction.atomic():
+        submission = PriceSubmission.objects.get(
+            pk=submission_id,
+            status=PriceSubmission.Status.APPROVED,
+            price_status=PriceSubmission.PriceStatus.CURRENT,
+            is_outlier=False,
+            is_duplicate=False,
+            is_hidden_by_owner=False,
+        )
+        try:
+            with transaction.atomic():
+                _, created = PriceConfirmation.objects.get_or_create(
+                    submission=submission, user=user
+                )
+        except IntegrityError:
+            created = False
+        agg = PriceConfirmation.objects.filter(submission=submission).aggregate(
+            count=Count("id"), latest=Max("confirmed_at")
+        )
+    return created, agg["count"] or 0, agg["latest"]

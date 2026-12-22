@@ -18,6 +18,12 @@ export const submitPrice = (formData) =>
 export const getMySubmissions = (params = {}) =>
   api.get("/prices/my/", { params }).then((res) => res.data);
 
+export const setMySubmissionVisibility = (id, hidden) =>
+  api.patch(`/prices/my/${id}/visibility/`, { hidden }).then((res) => res.data);
+
+export const confirmPrice = (priceId) =>
+  api.post(`/prices/${priceId}/confirm/`).then((res) => res.data);
+
 export const togglePriceLike = (priceId) =>
   api.post(`/prices/${priceId}/like/`).then((res) => res.data);
 

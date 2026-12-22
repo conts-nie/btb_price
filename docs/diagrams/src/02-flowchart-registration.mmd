@@ -1,0 +1,19 @@
+flowchart TD
+    A([Start]) --> B[Enter username, phone, password]
+    B --> C{Valid and rate limit OK?}
+    C -- No --> B
+    C -- Yes --> D[Create PhoneVerification: purpose=register]
+    D --> E[Store pending registration with hashed password in session]
+    E --> F[Open Telegram bot link and share contact]
+    F --> G{Phone matches?}
+    G -- No --> H[Bot rejects]
+    H --> F
+    G -- Yes --> I[Bot sends 6-digit code]
+    I --> J[User enters code]
+    J --> K{Code valid and attempts under 5?}
+    K -- No --> L{Attempts exhausted?}
+    L -- No --> J
+    L -- Yes --> M[429: restart registration]
+    K -- Yes --> N[Create User: phone_verified, role=contributor]
+    N --> O[Log in and clear pending session]
+    O --> P([End])

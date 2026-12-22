@@ -1,0 +1,57 @@
+flowchart LR
+    C["Contributor"]
+    M["Moderator / Admin"]
+
+    P31(("3.1 Validate and Create Submission"))
+    P32(("3.2 Store Proof Photo"))
+    P33(("3.3 Run Quality Checks"))
+    P34(("3.4 List Review Queue"))
+    P35(("3.5 Edit Pending Submission"))
+    P36(("3.6 Approve or Reject"))
+    P37(("3.7 Notify Parties"))
+    P38(("3.8 View My Submissions"))
+
+    D1[("D1 Users")]
+    D3[("D3 Catalog: items, locations")]
+    D4[("D4 Price Submissions")]
+    D4b[("D4b Submission Photos")]
+    D4c[("D4c Moderation Reviews")]
+    D6[("D6 Notifications")]
+    FS[("Media File Storage")]
+
+    C -->|"item or suggested name, location or new place, price, date, photo"| P31
+    D1 -->|"can_submit_prices"| P31
+    D3 -->|"item, location lookup"| P31
+    P31 -->|"new pending location"| D3
+    P31 -->|"pending submission"| D4
+    P31 -->|"photo file"| P32
+    P32 --> FS
+    P32 --> D4b
+    P31 -->|"submission id"| P33
+    D4 -->|"approved prices for comparison"| P33
+    P33 -->|"outlier, duplicate flags, flag_note"| D4
+    P31 -->|"new submission event"| P37
+
+    M -->|"status and filter"| P34
+    D4 -->|"pending submissions"| P34
+    D4b --> P34
+    P34 -->|"queue with flags and audit data"| M
+
+    M -->|"item, category, location, price, date edits"| P35
+    P35 <-->|"update pending row"| D4
+    P35 -->|"re-check"| P33
+
+    M -->|"approve or reject, reason, confirm_flagged"| P36
+    D4 -->|"submission, flags"| P36
+    P36 -->|"status, price_status, verified_by, verified_at; old current becomes outdated"| D4
+    P36 -->|"approve suggested place"| D3
+    P36 -->|"decision, reason"| D4c
+    P36 -->|"review result"| P37
+    P36 -->|"approved or error 409"| M
+
+    P37 -->|"alerts to moderators, result to submitter"| D6
+    D1 -->|"staff recipients"| P37
+
+    C -->|"status filter"| P38
+    D4 -->|"own submissions"| P38
+    P38 -->|"my submissions list"| C

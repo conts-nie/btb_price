@@ -10,6 +10,8 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 const PAGE_TITLES = [
   { prefix: "/manage/review", titleKey: "sidebar.reviewQueue" },
   { prefix: "/manage/catalog", titleKey: "sidebar.catalog" },
+  { prefix: "/manage/drivers", titleKey: "sidebar.drivers" },
+  { prefix: "/manage/destinations", titleKey: "sidebar.destinations" },
   { prefix: "/manage/banners", titleKey: "sidebar.banners" },
   { prefix: "/manage/users", titleKey: "sidebar.users" },
   { prefix: "/manage/comments", titleKey: "sidebar.comments" },

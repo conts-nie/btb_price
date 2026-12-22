@@ -13,6 +13,7 @@ from .validators import UsernameWithSpacesValidator
 class User(AbstractUser):
     class Role(models.TextChoices):
         CONTRIBUTOR = "contributor", "Contributor"
+        DRIVER = "driver", "Tuk-tuk driver"
         ADMIN = "admin", "Admin / moderator"
 
     username = models.CharField(
@@ -47,6 +48,19 @@ class User(AbstractUser):
     def can_submit_prices(self):
         return self.phone_verified or self.is_moderator
 
+    @property
+    def can_book_drivers(self):
+        return self.phone_verified or self.is_moderator
+
+    @property
+    def is_driver(self):
+        return self.role == self.Role.DRIVER
+
+    @property
+    def is_approved_driver(self):
+        profile = getattr(self, "driver_profile", None)
+        return bool(profile is not None and profile.approval_status == "approved")
+
     def save(self, *args, **kwargs):
         if self.is_superuser:
             self.role = self.Role.ADMIN
@@ -58,10 +72,24 @@ def new_token():
 
 
 class PhoneVerification(models.Model):
+    class Purpose(models.TextChoices):
+        REGISTER = "register", "Registration"
+        CHANGE = "change", "Phone change / verify existing account"
+
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="phone_verifications"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="phone_verifications",
+        null=True,
+        blank=True,
+    )
+    purpose = models.CharField(
+        max_length=10,
+        choices=Purpose.choices,
+        default=Purpose.CHANGE,
     )
     phone = models.CharField(max_length=20)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
     token = models.CharField(max_length=64, unique=True, default=new_token)
     telegram_user_id = models.BigIntegerField(null=True, blank=True)
     code_hash = models.CharField(max_length=64, blank=True)
@@ -72,6 +100,15 @@ class PhoneVerification(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["phone", "created_at"]),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(purpose="register") | Q(user__isnull=False),
+                name="phone_verification_register_or_user",
+            ),
+        ]
 
     def hash_code(self, code):
         message = f"{self.token}:{code}".encode()
@@ -92,6 +129,14 @@ class Notification(models.Model):
         SUBMISSION_APPROVED = "submission_approved", "Price submission approved"
         SUBMISSION_REJECTED = "submission_rejected", "Price submission rejected"
         NEW_COMMENT = "new_comment", "New comment"
+        DRIVER_APPLICATION = "driver_application", "New driver application"
+        DRIVER_REVIEWED = "driver_reviewed", "Driver application reviewed"
+        BOOKING_REQUESTED = "booking_requested", "New booking request"
+        BOOKING_RESPONDED = "booking_responded", "Driver responded to booking"
+        BOOKING_CONFIRMED = "booking_confirmed", "Booking confirmed"
+        BOOKING_CANCELLED = "booking_cancelled", "Booking cancelled"
+        BOOKING_COMPLETED = "booking_completed", "Booking completed"
+        BOOKING_EXPIRED = "booking_expired", "Booking expired"
         GENERAL = "general", "General"
 
     recipient = models.ForeignKey(

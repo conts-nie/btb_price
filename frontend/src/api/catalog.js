@@ -15,11 +15,17 @@ export const getUnits = () =>
 export const getAreas = () =>
   api.get("/catalog/areas/").then((res) => res.data);
 
-export const getLocations = (params = {}) =>
-  api.get("/catalog/locations/", { params }).then((res) => res.data);
+export const getLocations = (params = {}, config = {}) =>
+  api.get("/catalog/locations/", { ...config, params }).then((res) => res.data);
 
-export const getItems = (params = {}) =>
-  api.get("/catalog/items/", { params }).then((res) => res.data);
+export const getItems = (params = {}, config = {}) =>
+  api.get("/catalog/items/", { ...config, params }).then((res) => res.data);
 
-export const getItemDetail = (id, params = {}) =>
-  api.get(`/catalog/items/${id}/`, { params }).then((res) => res.data);
+export const getItemDetail = (id, params = {}, config = {}) =>
+  api.get(`/catalog/items/${id}/`, { ...config, params }).then((res) => res.data);
+
+export const rateItem = (id, stars) =>
+  api.post(`/catalog/items/${id}/rate/`, { stars }).then((r) => r.data);
+
+export const removeItemRating = (id) =>
+  api.delete(`/catalog/items/${id}/rate/`).then((r) => r.data);

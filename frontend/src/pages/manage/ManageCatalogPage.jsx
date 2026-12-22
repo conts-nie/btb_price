@@ -1,6 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, Pencil, Plus, Save, Search, Trash2, X } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Navigation,
+  Pencil,
+  Plus,
+  Save,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
 import { extractApiError } from "../../api/client";
 import {
   createCatalogResource,
@@ -10,6 +21,11 @@ import {
 } from "../../api/manage";
 import { ErrorAlert, LoadingState } from "../../components/Feedback";
 import { LocationPickerMap } from "../../components/LocationPickerMap";
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsViewUrl,
+  formatCoordForBackend,
+} from "../../utils/locationSearch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -33,7 +49,17 @@ import {
 
 const RESOURCE_KEYS = ["items", "categories", "locations", "areas", "units"];
 
-export function ManageCatalogPage() {
+function buildCatalogLocationViewUrl(row) {
+  return buildGoogleMapsViewUrl({
+    name: row.name,
+    areaName: row.area_name,
+    address: row.address,
+    latitude: row.latitude,
+    longitude: row.longitude,
+  });
+}
+
+export function ManageCatalogPage({ tileEnv } = {}) {
   const { t } = useTranslation();
   const [tab, setTab] = useState("items");
   const [search, setSearch] = useState("");
@@ -51,9 +77,16 @@ export function ManageCatalogPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
+  const [mapAreaCheck, setMapAreaCheck] = useState({ outsideArea: false, confirmed: false });
+  const [mapError, setMapError] = useState("");
+  const coordsModifiedRef = useRef(false);
 
   const tabLabel = t(`manage.catalog.tabs.${tab}`);
   const singularLabel = t(`manage.catalog.singular.${tab}`);
+  const selectedLocationAreaName =
+    areas.find((a) => String(a.id) === String(form.area))?.name ||
+    editing?.area_name ||
+    "";
 
   const loadLookups = async () => {
     try {
@@ -107,6 +140,9 @@ export function ManageCatalogPage() {
     setEditing(null);
     setFeedback("");
     setError("");
+    setMapError("");
+    setMapAreaCheck({ outsideArea: false, confirmed: false });
+    coordsModifiedRef.current = false;
     if (tab === "items") {
       setForm({
         name_en: "",
@@ -136,6 +172,9 @@ export function ManageCatalogPage() {
     setEditing(row);
     setFeedback("");
     setError("");
+    setMapError("");
+    setMapAreaCheck({ outsideArea: false, confirmed: false });
+    coordsModifiedRef.current = false;
     setForm({
       ...row,
       latitude: row.latitude != null ? String(row.latitude) : "",
@@ -145,24 +184,66 @@ export function ManageCatalogPage() {
   };
 
   const handleMapLocationChange = useCallback(({ latitude, longitude, address }) => {
-    setForm((prev) => ({
-      ...prev,
-      latitude,
-      longitude,
-      address: address ? address.slice(0, 255) : prev.address || "",
-    }));
+    setForm((prev) => {
+      if (prev.latitude !== latitude || prev.longitude !== longitude) {
+        coordsModifiedRef.current = true;
+      }
+      return {
+        ...prev,
+        latitude,
+        longitude,
+        address: typeof address === "string" ? address.slice(0, 255) : prev.address || "",
+      };
+    });
+    setMapError("");
+  }, []);
+
+  const handleAreaValidationChange = useCallback((check) => {
+    setMapAreaCheck(check);
+    if (!check.outsideArea || check.confirmed) {
+      setMapError("");
+    }
   }, []);
 
   const handleSave = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
+    setMapError("");
     setFeedback("");
+
+    if (
+      tab === "locations" &&
+      String(form.latitude ?? "").trim() !== "" &&
+      String(form.longitude ?? "").trim() !== "" &&
+      mapAreaCheck.outsideArea &&
+      !mapAreaCheck.confirmed
+    ) {
+      const msg = t("submit.mapOutsideConfirmRequired", {
+        area: selectedLocationAreaName || "Battambang",
+      });
+      setMapError(msg);
+      setError(msg);
+      return;
+    }
+
+    setSaving(true);
     try {
       const payload = { ...form };
       if (tab === "locations") {
-        payload.latitude = payload.latitude === "" ? null : payload.latitude;
-        payload.longitude = payload.longitude === "" ? null : payload.longitude;
+        const rawLat = String(payload.latitude ?? "").trim();
+        const rawLng = String(payload.longitude ?? "").trim();
+        payload.latitude =
+          rawLat === ""
+            ? null
+            : coordsModifiedRef.current
+              ? formatCoordForBackend(rawLat)
+              : rawLat;
+        payload.longitude =
+          rawLng === ""
+            ? null
+            : coordsModifiedRef.current
+              ? formatCoordForBackend(rawLng)
+              : rawLng;
         payload.address = (payload.address || "").trim().slice(0, 255);
       }
       if (editing) {
@@ -285,7 +366,9 @@ export function ManageCatalogPage() {
                     <TableHead>{t("common.approved")}</TableHead>
                   </>
                 )}
-                <TableHead className="w-[120px]">{t("common.actions")}</TableHead>
+                <TableHead className={tab === "locations" ? "w-[180px]" : "w-[120px]"}>
+                  {t("common.actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -325,6 +408,42 @@ export function ManageCatalogPage() {
                   )}
                   <TableCell>
                     <div className="flex items-center gap-1.5">
+                      {tab === "locations" && row.latitude != null && row.longitude != null && (
+                        <>
+                          <Button
+                            asChild
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            title={t("manage.review.viewOnMap")}
+                          >
+                            <a
+                              href={buildCatalogLocationViewUrl(row)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={t("manage.review.viewOnMap")}
+                            >
+                              <ExternalLink size={15} strokeWidth={2} />
+                            </a>
+                          </Button>
+                          <Button
+                            asChild
+                            variant="outline"
+                            size="icon"
+                            className="h-8 w-8"
+                            title={t("itemDetail.directions")}
+                          >
+                            <a
+                              href={buildGoogleMapsDirectionsUrl(row.latitude, row.longitude)}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={t("itemDetail.directions")}
+                            >
+                              <Navigation size={15} strokeWidth={2} />
+                            </a>
+                          </Button>
+                        </>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -483,16 +602,18 @@ export function ManageCatalogPage() {
               <>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>{t("manage.catalog.placeName")} *</Label>
+                    <Label htmlFor="catalog-loc-name">{t("manage.catalog.placeName")} *</Label>
                     <Input
+                      id="catalog-loc-name"
                       value={form.name || ""}
                       onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>{t("common.area")} *</Label>
+                    <Label htmlFor="catalog-loc-area">{t("common.area")} *</Label>
                     <Select
+                      id="catalog-loc-area"
                       value={form.area || ""}
                       onChange={(e) => setForm((p) => ({ ...p, area: Number(e.target.value) }))}
                       required
@@ -504,8 +625,9 @@ export function ManageCatalogPage() {
                   </div>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>{t("manage.catalog.address")}</Label>
+                  <Label htmlFor="catalog-loc-address">{t("manage.catalog.address")}</Label>
                   <Input
+                    id="catalog-loc-address"
                     value={form.address || ""}
                     maxLength={255}
                     onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
@@ -516,9 +638,15 @@ export function ManageCatalogPage() {
                   latitude={form.latitude ?? ""}
                   longitude={form.longitude ?? ""}
                   address={form.address || ""}
+                  selectedAreaName={selectedLocationAreaName}
+                  initialName={editing ? form.name || "" : ""}
+                  initialSource={editing ? "saved" : "initial"}
                   onChange={handleMapLocationChange}
+                  onAreaValidationChange={handleAreaValidationChange}
+                  error={mapError}
                   required={false}
                   mapClassName="h-[250px] sm:h-[300px]"
+                  tileEnv={tileEnv}
                 />
                 <label className="flex items-center gap-2 text-sm font-medium text-foreground cursor-pointer">
                   <input

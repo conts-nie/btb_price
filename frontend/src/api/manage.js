@@ -3,22 +3,35 @@ import api from "./client";
 export const getManageDashboard = () =>
   api.get("/manage/dashboard/").then((res) => res.data);
 
+export const getManagePriceHistory = (params = {}) =>
+  api.get("/manage/price-history/", { params }).then((res) => res.data);
+
+export const getManageConfirmations = (params = {}) =>
+  api.get("/manage/confirmations/", { params }).then((res) => res.data);
+
 export const getReviewQueue = (params = {}) =>
   api.get("/prices/queue/", { params }).then((res) => res.data);
 
-export const approveSubmission = (id, confirmFlagged = false) =>
-  api
-    .post(`/prices/${id}/approve/`, confirmFlagged ? { confirm_flagged: true } : {})
-    .then((res) => {
-      window.dispatchEvent(new Event("btb:pending-count-changed"));
-      return res.data;
-    });
+export const approveSubmission = (id, confirmFlagged = false, reason = "") => {
+  const payload = {};
+  if (confirmFlagged) payload.confirm_flagged = true;
+  if (reason && reason.trim()) payload.reason = reason.trim();
+  return api.post(`/prices/${id}/approve/`, payload).then((res) => {
+    window.dispatchEvent(new Event("btb:pending-count-changed"));
+    return res.data;
+  });
+};
 
 export const rejectSubmission = (id, reason) =>
   api.post(`/prices/${id}/reject/`, { reason }).then((res) => {
     window.dispatchEvent(new Event("btb:pending-count-changed"));
     return res.data;
   });
+
+export const reverifyPrice = (id, reason = "") => {
+  const payload = reason && reason.trim() ? { reason: reason.trim() } : {};
+  return api.post(`/prices/${id}/reverify/`, payload).then((res) => res.data);
+};
 
 export const editSubmission = (id, payload) =>
   api.patch(`/prices/${id}/edit/`, payload).then((res) => res.data);
@@ -46,3 +59,32 @@ export const getManageComments = (params = {}) =>
 
 export const deleteManageComment = (id) =>
   api.delete(`/manage/comments/${id}/`).then((res) => res.data);
+
+export const getManageDrivers = (params = {}) =>
+  api.get("/manage/drivers/", { params }).then((res) => res.data);
+
+export const approveDriver = (id, reason = "") =>
+  api
+    .post(`/manage/drivers/${id}/approve/`, reason.trim() ? { reason: reason.trim() } : {})
+    .then((res) => res.data);
+
+export const rejectDriver = (id, reason) =>
+  api.post(`/manage/drivers/${id}/reject/`, { reason: reason.trim() }).then((res) => res.data);
+
+export const suspendDriver = (id, reason) =>
+  api.post(`/manage/drivers/${id}/suspend/`, { reason: reason.trim() }).then((res) => res.data);
+
+export const getManageBookings = (params = {}) =>
+  api.get("/manage/bookings/", { params }).then((res) => res.data);
+
+export const getManageDestinations = () =>
+  api.get("/manage/destinations/").then((res) => res.data);
+
+export const createManageDestination = (formData) =>
+  api.post("/manage/destinations/", formData).then((res) => res.data);
+
+export const updateManageDestination = (id, formData) =>
+  api.patch(`/manage/destinations/${id}/`, formData).then((res) => res.data);
+
+export const deleteManageDestination = (id) =>
+  api.delete(`/manage/destinations/${id}/`).then((res) => res.data);

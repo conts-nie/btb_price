@@ -5,6 +5,11 @@ export async function getUnreadNotificationCount() {
   return data;
 }
 
+export async function getMyUnreadNotificationCount() {
+  const { data } = await api.get("/notifications/my-unread-count/");
+  return data;
+}
+
 export async function getNotifications(params = {}) {
   const { data } = await api.get("/notifications/", { params });
   return data;

@@ -3,12 +3,12 @@ import os
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.utils import timezone
 from PIL import Image
 
-from prices.serializers import MAX_PHOTO_BYTES
-
-from .forms import SubmitPriceForm
-from .manage_banners import BannerForm
+from catalog.models import Area, Category, Item, Location, Unit
+from prices.serializers import MAX_PHOTO_BYTES, SubmitPriceSerializer
+from web.api_serializers import BannerSerializer
 
 
 def image_file(name="photo.png", fmt="PNG", content_type="image/png"):
@@ -32,17 +32,37 @@ def fake_image_file():
     )
 
 
-class PriceFormPhotoTests(TestCase):
+class PriceSerializerPhotoTests(TestCase):
+    def setUp(self):
+        cat = Category.objects.create(name_en="Food")
+        unit = Unit.objects.create(name_en="plate")
+        self.item = Item.objects.create(category=cat, unit=unit, name_en="Fried rice")
+        area = Area.objects.create(name="Battambang City")
+        self.location = Location.objects.create(area=area, name="Old Market")
+
     def photo_errors(self, upload):
-        form = SubmitPriceForm(data={}, files={"photo": upload})
-        form.is_valid()
-        return form.errors.get("photo")
+        serializer = SubmitPriceSerializer(
+            data={
+                "item": self.item.pk,
+                "location": self.location.pk,
+                "price": "5000",
+                "currency": "KHR",
+                "price_date": timezone.localdate().isoformat(),
+                "photo": upload,
+            }
+        )
+        serializer.is_valid()
+        return serializer.errors.get("photo")
 
     def test_png_is_accepted(self):
         self.assertIsNone(self.photo_errors(image_file()))
 
     def test_jpeg_is_accepted(self):
         upload = image_file("photo.jpg", "JPEG", "image/jpeg")
+        self.assertIsNone(self.photo_errors(upload))
+
+    def test_webp_is_accepted(self):
+        upload = image_file("photo.webp", "WEBP", "image/webp")
         self.assertIsNone(self.photo_errors(upload))
 
     def test_gif_is_rejected(self):
@@ -60,14 +80,18 @@ class PriceFormPhotoTests(TestCase):
         self.assertIn("5 MB", str(errors))
 
 
-class BannerFormImageTests(TestCase):
+class BannerSerializerImageTests(TestCase):
     def image_errors(self, upload):
-        form = BannerForm(data={"title": "Test banner"}, files={"image": upload})
-        form.is_valid()
-        return form.errors.get("image")
+        serializer = BannerSerializer(data={"title": "Test banner", "image": upload})
+        serializer.is_valid()
+        return serializer.errors.get("image")
 
     def test_png_is_accepted(self):
         self.assertIsNone(self.image_errors(image_file()))
+
+    def test_webp_is_accepted(self):
+        upload = image_file("banner.webp", "WEBP", "image/webp")
+        self.assertIsNone(self.image_errors(upload))
 
     def test_gif_is_rejected(self):
         upload = image_file("banner.gif", "GIF", "image/gif")

@@ -1,15 +1,26 @@
 import re
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
+from threading import Barrier
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.db import connections
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from catalog.models import Area, Category, Item, Location, Unit
-from django.test import TestCase, override_settings
+from .models import PhoneVerification
 from .telegram_bot import handle_update
-from .verification import confirm_code, issue_code, normalize_phone, start_verification
+from .testing import register_verified
+from .verification import (
+    MAX_STARTS_PER_HOUR,
+    confirm_code,
+    issue_code,
+    normalize_phone,
+    start_verification,
+)
 
 User = get_user_model()
 PASSWORD = "Str0ng-pass-123"
@@ -176,39 +187,40 @@ class ApiPhoneTests(APITestCase):
     def register(self, **extra):
         data = {"username": "sokha", "phone": "012 345 678", "password": PASSWORD}
         data.update(extra)
-        return self.client.post("/api/auth/register/", data, format="json")
+        return register_verified(self.client, **data)
 
     def test_email_is_optional_and_phone_is_normalized(self):
         response = self.register()
         self.assertEqual(response.status_code, 201)
         user = User.objects.get(username="sokha")
-        self.assertEqual((user.phone, user.email, user.phone_verified), ("+85512345678", "", False))
-        self.assertFalse(response.data["user"]["phone_verified"])
+        self.assertEqual((user.phone, user.email, user.phone_verified), ("+85512345678", "", True))
+        self.assertTrue(response.data["user"]["phone_verified"])
 
     def test_phone_is_required_and_validated(self):
         self.assertEqual(self.register(phone="").status_code, 400)
         self.assertEqual(self.register(phone="abc").status_code, 400)
         without_phone = {"username": "x", "password": PASSWORD}
-        self.assertEqual(self.client.post("/api/auth/register/", without_phone, format="json").status_code, 400)
+        self.assertEqual(self.client.post("/api/auth/register/start/", without_phone, format="json").status_code, 400)
 
     def test_a_verified_phone_cannot_be_reused(self):
         User.objects.create_user("dara", password=PASSWORD, phone="+85512345678", phone_verified=True)
         self.assertEqual(self.register().status_code, 400)
 
     def test_user_cannot_change_phone_or_verified_flag_through_the_api(self):
-        token = self.register().data["token"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        self.assertEqual(self.register().status_code, 201)
         response = self.client.patch(
-            "/api/auth/me/", {"phone": "+85599999999", "phone_verified": True}, format="json"
+            "/api/auth/me/", {"phone": "+85599999999", "phone_verified": False}, format="json"
         )
         self.assertEqual(response.status_code, 200)
         user = User.objects.get(username="sokha")
         self.assertEqual(user.phone, "+85512345678")
-        self.assertFalse(user.phone_verified)
+        self.assertTrue(user.phone_verified)
 
     def test_unverified_user_cannot_submit_but_verified_user_can(self):
-        token = self.register().data["token"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        legacy = User.objects.create_user(
+            "legacy_sokha", password=PASSWORD, phone="+85512345678", phone_verified=False
+        )
+        self.client.force_authenticate(legacy)
         item = Item.objects.create(
             category=Category.objects.create(name_en="Food"),
             unit=Unit.objects.create(name_en="plate"),
@@ -220,7 +232,9 @@ class ApiPhoneTests(APITestCase):
             "price_date": timezone.localdate().isoformat(),
         }
         self.assertEqual(self.client.post("/api/prices/submit/", payload, format="json").status_code, 403)
-        User.objects.filter(username="sokha").update(phone_verified=True)
+        User.objects.filter(pk=legacy.pk).update(phone_verified=True)
+        legacy.refresh_from_db()
+        self.client.force_authenticate(legacy)
         self.assertEqual(self.client.post("/api/prices/submit/", payload, format="json").status_code, 201)
 class DevModeTests(TestCase):
     def setUp(self):
@@ -278,3 +292,65 @@ class DevModeTests(TestCase):
             self.start()
         self.assertIsNone(self.code_sent())
         self.assertIn("share", self.sent[-1])
+
+
+class PhoneVerificationConcurrencyTests(TransactionTestCase):
+    def test_concurrent_start_verification_enforces_hourly_limit(self):
+        user = User.objects.create_user("race_start", password=PASSWORD, phone="+85512000111")
+        workers = 8
+        barrier = Barrier(workers)
+
+        def worker():
+            try:
+                barrier.wait(timeout=5)
+                start_verification(user)
+                return "ok"
+            except ValueError:
+                return "limited"
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(lambda _: worker(), range(workers)))
+
+        self.assertEqual(results.count("ok"), MAX_STARTS_PER_HOUR)
+        self.assertEqual(results.count("limited"), workers - MAX_STARTS_PER_HOUR)
+        self.assertEqual(PhoneVerification.objects.filter(user=user).count(), MAX_STARTS_PER_HOUR)
+        active_count = PhoneVerification.objects.filter(
+            user=user, used_at__isnull=True, expires_at__gt=timezone.now()
+        ).count()
+        self.assertEqual(active_count, 1)
+
+    def test_concurrent_confirm_code_enforces_attempt_limit_without_lost_updates(self):
+        user = User.objects.create_user("race_confirm", password=PASSWORD, phone="+85512000222")
+        verification = start_verification(user)
+        verification.telegram_user_id = 777
+        verification.save(update_fields=["telegram_user_id"])
+        code = issue_code(verification)
+        wrong = "000000" if code != "000000" else "111111"
+
+        workers = 8
+        barrier = Barrier(workers)
+
+        def worker():
+            try:
+                fresh = PhoneVerification.objects.get(pk=verification.pk)
+                barrier.wait(timeout=5)
+                return confirm_code(fresh, wrong)
+            finally:
+                connections.close_all()
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(lambda _: worker(), range(workers)))
+
+        verification.refresh_from_db()
+        self.assertEqual(verification.attempts, 5)
+        wrong_messages = [msg for ok, msg in results if not ok and "not right" in msg]
+        locked_messages = [msg for ok, msg in results if not ok and "Too many" in msg]
+        self.assertEqual(len(wrong_messages), 5)
+        self.assertEqual(len(locked_messages), workers - 5)
+
+        # Even the right code must now be rejected after 5 failed attempts.
+        ok, message = confirm_code(verification, code)
+        self.assertFalse(ok)
+        self.assertIn("Too many", message)

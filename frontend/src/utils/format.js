@@ -61,3 +61,37 @@ export function formatRelativeTime(value, t) {
   }
   return formatDate(value);
 }
+
+export function daysSinceDate(isoDate) {
+  if (!isoDate) return null;
+  const parsed = new Date(isoDate.length === 10 ? `${isoDate}T00:00:00` : isoDate);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  parsed.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.round((today - parsed) / 86400000));
+}
+
+export function formatFreshnessAge(days, t) {
+  if (days === null || days === undefined || Number.isNaN(Number(days))) return "";
+  const count = Math.max(0, Math.floor(Number(days)));
+  if (count === 0) return t("freshness.today");
+  if (count === 1) return t("freshness.yesterday");
+  return t("freshness.daysAgo", { count });
+}
+
+export function formatTimeRemaining(isoValue, t, nowMs = Date.now()) {
+  if (!isoValue) return "";
+  const target = new Date(isoValue);
+  if (Number.isNaN(target.getTime())) return "";
+  const diffMs = target.getTime() - nowMs;
+  if (diffMs <= 0) return t("bookings.deadlinePassed");
+  const totalMinutes = Math.floor(diffMs / 60000);
+  if (totalMinutes < 1) return t("bookings.lessThanMinLeft");
+  if (totalMinutes < 60) return t("bookings.minutesLeft", { count: totalMinutes });
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes > 0
+    ? t("bookings.hoursMinutesLeft", { hours, minutes })
+    : t("bookings.hoursLeft", { count: hours });
+}

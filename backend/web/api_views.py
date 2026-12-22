@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Max, Prefetch, ProtectedError, Q, RestrictedError
+from django.db.models import Count, F, Max, Prefetch, ProtectedError, Q, RestrictedError
 from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -15,8 +15,28 @@ from accounts.permissions import IsModerator
 from catalog.models import Area, Category, Item, Location, Unit
 from catalog.queries import items_with_prices
 from catalog.serializers import CategorySerializer, ItemListSerializer
-from prices.models import PriceComment, PriceLike, PriceSubmission, SubmissionPhoto
-from prices.serializers import LatestPriceSerializer, QueueSerializer
+from prices.freshness import (
+    FRESHNESS_AGING,
+    FRESHNESS_OUTDATED,
+    FRESHNESS_RECENT,
+    FRESHNESS_RECHECK,
+    annotate_price_confirmations,
+    filter_by_freshness,
+)
+from prices.models import (
+    ModerationReview,
+    PriceComment,
+    PriceConfirmation,
+    PriceLike,
+    PriceSubmission,
+    SubmissionPhoto,
+)
+from prices.serializers import (
+    AdminConfirmationSerializer,
+    AdminPriceRecordSerializer,
+    LatestPriceSerializer,
+    QueueSerializer,
+)
 
 from .api_serializers import (
     BannerSerializer,
@@ -65,12 +85,14 @@ class HomeSummaryView(APIView):
             status=Status.APPROVED,
             is_outlier=False,
             is_duplicate=False,
+            is_hidden_by_owner=False,
         )
         contributors = (
             User.objects.filter(
                 submissions__status=Status.APPROVED,
                 submissions__is_outlier=False,
                 submissions__is_duplicate=False,
+                submissions__is_hidden_by_owner=False,
             )
             .distinct()
             .count()
@@ -87,27 +109,44 @@ class HomeSummaryView(APIView):
             item_count=Count("items", filter=Q(items__is_active=True))
         )
 
+        since = timezone.localdate() - timedelta(days=settings.PRICE_WINDOW_DAYS)
         latest = list(
-            approved.filter(item__isnull=False)
-            .select_related("item", "item__category", "item__unit", "location", "location__area")
-            .prefetch_related(
-                Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
-            )
-            .annotate(
-                like_count=Count("likes", distinct=True),
-                comment_count=Count("comments", distinct=True),
-            )
-            .order_by("-created_at")[:6]
+            annotate_price_confirmations(
+                approved.filter(item__isnull=False, price_date__gte=since)
+                .select_related("item", "item__category", "item__unit", "location", "location__area")
+                .prefetch_related(
+                    Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
+                )
+                .annotate(
+                    like_count=Count("likes", distinct=True),
+                    comment_count=Count("comments", distinct=True),
+                )
+            ).order_by("-created_at")[:6]
         )
         liked_ids = set()
+        confirmed_ids = set()
         if request.user.is_authenticated and latest:
+            latest_ids = [row.pk for row in latest]
             liked_ids = set(
                 PriceLike.objects.filter(
-                    user=request.user, submission_id__in=[row.pk for row in latest]
+                    user=request.user, submission_id__in=latest_ids
+                ).values_list("submission_id", flat=True)
+            )
+            confirmed_ids = set(
+                PriceConfirmation.objects.filter(
+                    user=request.user, submission_id__in=latest_ids
                 ).values_list("submission_id", flat=True)
             )
 
-        popular = list(items_with_prices(sort="popular")[:6])
+        user = request.user if request.user.is_authenticated else None
+        popular = list(items_with_prices(sort="popular", user=user)[:6])
+        top_rated = list(
+            items_with_prices(
+                sort="top_rated",
+                min_rating=settings.TOP_RATED_MIN_AVG,
+                user=user,
+            )[:6]
+        )
 
         return Response({
             "stats": stats,
@@ -115,10 +154,15 @@ class HomeSummaryView(APIView):
             "banners": BannerSerializer(banners, many=True, context={"request": request}).data,
             "categories": CategorySerializer(categories, many=True, context={"request": request}).data,
             "latest_prices": LatestPriceSerializer(
-                latest, many=True, context={"request": request, "liked_ids": liked_ids}
+                latest,
+                many=True,
+                context={"request": request, "liked_ids": liked_ids, "confirmed_ids": confirmed_ids},
             ).data,
             "popular_items": ItemListSerializer(
                 popular, many=True, context={"request": request}
+            ).data,
+            "top_rated_items": ItemListSerializer(
+                top_rated, many=True, context={"request": request}
             ).data,
         })
 
@@ -141,11 +185,64 @@ class ManageDashboardView(APIView):
         by_day = {row["day"]: row["total"] for row in rows}
         days = [first_day + timedelta(days=i) for i in range(CHART_DAYS)]
 
-        latest_pending = (
-            pending.select_related("item", "item__category", "category", "location", "user")
-            .prefetch_related("photos", "reviews")
-            .order_by("-created_at")[:5]
+        latest_pending = annotate_price_confirmations(
+            pending.select_related(
+                "item", "item__category", "category", "location", "location__area", "user", "verified_by"
+            )
+            .prefetch_related(
+                "photos",
+                Prefetch(
+                    "reviews",
+                    queryset=ModerationReview.objects.select_related("reviewer").order_by("-reviewed_at"),
+                ),
+            )
+        ).order_by("-created_at")[:5]
+
+        queue_counts = pending.aggregate(
+            all=Count("id"),
+            flagged=Count("id", filter=Q(is_outlier=True) | Q(is_duplicate=True)),
+            outlier=Count("id", filter=Q(is_outlier=True)),
+            duplicate=Count("id", filter=Q(is_duplicate=True)),
+            item=Count("id", filter=Q(item__isnull=True)),
+            place=Count("id", filter=Q(location__is_approved=False)),
         )
+
+        # Current approved prices freshness summary (no 90-day cutoff).
+        current_prices_qs = PriceSubmission.objects.filter(
+            status=Status.APPROVED,
+            price_status=PriceSubmission.PriceStatus.CURRENT,
+            is_outlier=False,
+            is_duplicate=False,
+            is_hidden_by_owner=False,
+            item__isnull=False,
+        )
+        freshness_counts = {
+            FRESHNESS_RECENT: filter_by_freshness(current_prices_qs, FRESHNESS_RECENT, today=today).count(),
+            FRESHNESS_AGING: filter_by_freshness(current_prices_qs, FRESHNESS_AGING, today=today).count(),
+            FRESHNESS_RECHECK: filter_by_freshness(current_prices_qs, FRESHNESS_RECHECK, today=today).count(),
+            FRESHNESS_OUTDATED: filter_by_freshness(current_prices_qs, FRESHNESS_OUTDATED, today=today).count(),
+        }
+
+        annotated_current = annotate_price_confirmations(
+            current_prices_qs.select_related("item", "location", "location__area", "user", "verified_by")
+        )
+        needs_rechecking = list(
+            filter_by_freshness(annotated_current, FRESHNESS_RECHECK, today=today)
+            .order_by("verified_at", "id")[:10]
+        )
+        possibly_outdated = list(
+            filter_by_freshness(annotated_current, FRESHNESS_OUTDATED, today=today)
+            .order_by("verified_at", "id")[:10]
+        )
+
+        confirmations_qs = PriceConfirmation.objects.select_related(
+            "user", "submission", "submission__item", "submission__location"
+        )
+        confirmations_total = confirmations_qs.count()
+        confirmations_7d = confirmations_qs.filter(
+            confirmed_at__gte=timezone.now() - timedelta(days=7)
+        ).count()
+        recent_confirmations = list(confirmations_qs.order_by("-confirmed_at", "-id")[:10])
 
         return Response({
             "total_users": User.objects.count(),
@@ -153,15 +250,22 @@ class ManageDashboardView(APIView):
             "verified_users": User.objects.filter(phone_verified=True).count(),
             "submissions_today": todays.count(),
             "submitters_today": todays.values("user").distinct().count(),
-            "pending_count": pending.count(),
-            "flagged_pending": pending.filter(Q(is_outlier=True) | Q(is_duplicate=True)).count(),
+            "pending_count": queue_counts["all"],
+            "flagged_pending": queue_counts["flagged"],
             "approved_total": PriceSubmission.objects.filter(status=Status.APPROVED).count(),
-            "queue_counts": {
-                "all": pending.count(),
-                "flagged": pending.filter(Q(is_outlier=True) | Q(is_duplicate=True)).count(),
-                "item": pending.filter(item__isnull=True).count(),
-                "place": pending.filter(location__is_approved=False).count(),
-            },
+            "queue_counts": queue_counts,
+            "freshness_counts": freshness_counts,
+            "confirmations_total": confirmations_total,
+            "confirmations_7d": confirmations_7d,
+            "needs_rechecking": AdminPriceRecordSerializer(
+                needs_rechecking, many=True, context={"request": request}
+            ).data,
+            "possibly_outdated": AdminPriceRecordSerializer(
+                possibly_outdated, many=True, context={"request": request}
+            ).data,
+            "recent_confirmations": AdminConfirmationSerializer(
+                recent_confirmations, many=True, context={"request": request}
+            ).data,
             "chart": [
                 {"date": d.isoformat(), "label": d.strftime("%d %b"), "count": by_day.get(d, 0)}
                 for d in days
@@ -170,6 +274,62 @@ class ManageDashboardView(APIView):
                 latest_pending, many=True, context={"request": request}
             ).data,
         })
+
+
+class ManagePriceHistoryView(generics.ListAPIView):
+    """Moderator-only paginated price history filterable by item, location, price_status, freshness, and query."""
+
+    serializer_class = AdminPriceRecordSerializer
+    permission_classes = [IsModerator]
+
+    def get_queryset(self):
+        queryset = annotate_price_confirmations(
+            PriceSubmission.objects.select_related(
+                "item", "location", "location__area", "user", "verified_by"
+            )
+        )
+        item_id = self.request.query_params.get("item")
+        if item_id and item_id.isdigit():
+            queryset = queryset.filter(item_id=int(item_id))
+        location_id = self.request.query_params.get("location")
+        if location_id and location_id.isdigit():
+            queryset = queryset.filter(location_id=int(location_id))
+        price_status = self.request.query_params.get("price_status")
+        if price_status in PriceSubmission.PriceStatus.values:
+            queryset = queryset.filter(price_status=price_status)
+        freshness = self.request.query_params.get("freshness")
+        if freshness:
+            queryset = filter_by_freshness(
+                queryset.filter(status=Status.APPROVED), freshness
+            )
+        search = self.request.query_params.get("q", "").strip()[:100]
+        if search:
+            queryset = queryset.filter(
+                Q(item__name_en__icontains=search)
+                | Q(item__name_km__icontains=search)
+                | Q(location__name__icontains=search)
+                | Q(user__username__icontains=search)
+            )
+        return queryset.order_by(F("verified_at").desc(nulls_last=True), "-created_at", "-id")
+
+
+class ManageConfirmationListView(generics.ListAPIView):
+    """Moderator-only paginated visitor price confirmation activity."""
+
+    serializer_class = AdminConfirmationSerializer
+    permission_classes = [IsModerator]
+
+    def get_queryset(self):
+        queryset = PriceConfirmation.objects.select_related(
+            "user", "submission", "submission__item", "submission__location"
+        )
+        item_id = self.request.query_params.get("item")
+        if item_id and item_id.isdigit():
+            queryset = queryset.filter(submission__item_id=int(item_id))
+        submission_id = self.request.query_params.get("submission")
+        if submission_id and submission_id.isdigit():
+            queryset = queryset.filter(submission_id=int(submission_id))
+        return queryset.order_by("-confirmed_at", "-id")
 
 
 class ManageCategoryListCreateView(generics.ListCreateAPIView):

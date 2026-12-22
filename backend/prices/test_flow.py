@@ -3,6 +3,7 @@ from django.core.cache import cache
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
+from accounts.testing import register_verified
 from catalog.models import Area, Category, Item, Location, Unit
 
 from .models import ModerationReview, PriceSubmission
@@ -26,24 +27,18 @@ class DefenseDemoFlowTest(APITestCase):
                 price_date=timezone.localdate(), status="approved", source="team",
             )
 
-    def login_as(self, token):
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
-
     def summary(self):
-        self.client.credentials()  # public visitor, no token
         return self.client.get(f"/api/prices/summary/?item={self.item.id}").data
 
     def test_submit_approve_and_average_updates(self):
-        # A new contributor registers with a phone number (email is optional).
-        response = self.client.post("/api/auth/register/", {
-            "username": "sokha", "phone": "012345678", "password": PASSWORD,
-        }, format="json")
+        # A new contributor registers and verifies their phone through Telegram.
+        response = register_verified(
+            self.client, username="sokha", phone="012345678", password=PASSWORD
+        )
         self.assertEqual(response.status_code, 201)
-        # Stands in for the Telegram step, which has its own tests.
-        User.objects.filter(username="sokha").update(phone_verified=True)
+        self.assertTrue(response.data["user"]["phone_verified"])
 
-        # They submit a high price.
-        self.login_as(response.data["token"])
+        # They submit a high price using their authenticated session cookie.
         response = self.client.post("/api/prices/submit/", {
             "item": self.item.id, "location": self.location.id, "price": "9000",
             "currency": "KHR", "price_date": timezone.localdate().isoformat(),
@@ -55,11 +50,11 @@ class DefenseDemoFlowTest(APITestCase):
         before = self.summary()
         self.assertEqual((before["count"], before["average"]), (3, 5000))
 
-        # The moderator logs in, sees it in the queue, and approves it.
+        # The moderator logs in (replacing the session cookie), sees it in the queue, and approves it.
         response = self.client.post(
             "/api/auth/login/", {"username": "boss", "password": PASSWORD}, format="json"
         )
-        self.login_as(response.data["token"])
+        self.assertEqual(response.status_code, 200)
         queue = self.client.get("/api/prices/queue/")
         self.assertEqual([row["id"] for row in queue.data["results"]], [submission_id])
         self.assertEqual(self.client.post(f"/api/prices/{submission_id}/approve/").status_code, 200)

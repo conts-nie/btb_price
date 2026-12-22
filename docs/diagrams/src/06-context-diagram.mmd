@@ -1,0 +1,23 @@
+flowchart LR
+    V["Visitor (guest)"]
+    C["Contributor (registered user)"]
+    M["Moderator / Admin"]
+    T["Telegram Bot"]
+    D["Tuk-tuk Driver (mobile app)"]
+
+    S(("0. BTB Price Guide System"))
+
+    V -->|"browse and search requests"| S
+    S -->|"item prices, fair-price verdict, banners"| V
+
+    C -->|"registration, login, profile, price submissions, ratings, likes, comments, confirmations"| S
+    S -->|"account info, my submissions, notifications, review results"| C
+
+    M -->|"item, category, unit, area, location, banner CRUD; review decisions; user activation"| S
+    S -->|"dashboard stats, review queue, user and price history lists"| M
+
+    S -->|"phone verification token and code request"| T
+    T -->|"verified phone contact and Telegram ID"| S
+
+    D -->|"driver application, bookings handling"| S
+    S -->|"approval status, booking requests"| D

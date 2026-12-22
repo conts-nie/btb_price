@@ -9,4 +9,5 @@ urlpatterns = [
     path("locations/", views.LocationListView.as_view()),
     path("items/", views.ItemListView.as_view()),
     path("items/<int:pk>/", views.ItemDetailView.as_view()),
+    path("items/<int:pk>/rate/", views.ItemRatingView.as_view()),
 ]

@@ -1,33 +1,108 @@
 import axios from "axios";
 
-export const TOKEN_STORAGE_KEY = "btb_auth_token";
+const LEGACY_TOKEN_STORAGE_KEY = "btb_auth_token";
+const UNSAFE_METHODS = new Set(["post", "put", "patch", "delete"]);
+
 export const API_BASE_URL = (
-  import.meta.env.PROD
-    ? "/api"
-    : import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api"
+  import.meta.env.PROD ? "/api" : import.meta.env.VITE_API_BASE_URL || "/api"
 ).replace(/\/+$/, "");
+
+// Clean up any legacy bearer token stored by earlier builds.
+try {
+  if (typeof window !== "undefined" && window.localStorage) {
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+  }
+} catch {
+  // Ignore storage access errors in restricted browser contexts.
+}
+
+let cachedCsrfToken = "";
+let pendingCsrfRequest = null;
+let sessionActive = false;
+
+export function getCookie(name) {
+  if (typeof document === "undefined" || !document.cookie) return "";
+  const prefix = `${name}=`;
+  for (const part of document.cookie.split(";")) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return "";
+}
+
+export function setCsrfToken(token) {
+  cachedCsrfToken = token || "";
+}
+
+export function setSessionActive(active) {
+  sessionActive = Boolean(active);
+}
 
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000,
-  withCredentials: false,
+  withCredentials: true,
 });
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+export async function ensureCsrfToken(forceRefresh = false) {
+  if (!forceRefresh) {
+    const fromCookie = getCookie("csrftoken");
+    if (fromCookie) {
+      cachedCsrfToken = fromCookie;
+      return fromCookie;
+    }
+    if (cachedCsrfToken) {
+      return cachedCsrfToken;
+    }
+  }
+
+  if (!pendingCsrfRequest) {
+    pendingCsrfRequest = api
+      .get("/auth/csrf/")
+      .then((res) => {
+        const token = getCookie("csrftoken") || res?.data?.csrfToken || "";
+        cachedCsrfToken = token;
+        return token;
+      })
+      .finally(() => {
+        pendingCsrfRequest = null;
+      });
+  }
+  return pendingCsrfRequest;
+}
+
+api.interceptors.request.use(async (config) => {
+  const method = (config.method || "get").toLowerCase();
+  if (UNSAFE_METHODS.has(method)) {
+    const token = getCookie("csrftoken") || cachedCsrfToken || (await ensureCsrfToken());
+    if (token) {
+      config.headers = config.headers || {};
+      config.headers["X-CSRFToken"] = token;
+    }
   }
   return config;
 });
 
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const cookieToken = getCookie("csrftoken");
+    if (cookieToken) {
+      cachedCsrfToken = cookieToken;
+    } else if (response?.data?.csrfToken) {
+      cachedCsrfToken = response.data.csrfToken;
+    }
+    return response;
+  },
   (error) => {
     const status = error?.response?.status;
-    if (status === 401 && localStorage.getItem(TOKEN_STORAGE_KEY)) {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      window.dispatchEvent(new Event("btb:auth-expired"));
+    const url = error?.config?.url || "";
+    if (status === 401 && sessionActive && !url.endsWith("/auth/me/")) {
+      sessionActive = false;
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("btb:auth-expired"));
+      }
     }
     return Promise.reject(error);
   }

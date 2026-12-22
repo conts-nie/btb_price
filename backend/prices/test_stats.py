@@ -73,7 +73,19 @@ class SummaryTests(APITestCase):
     def test_few_reports_are_marked_not_reliable(self):
         self.add(5000)
         self.add(6000)
-        self.assertFalse(self.stats()["reliable"])
+        result = self.stats()
+        self.assertFalse(result["reliable"])
+        self.assertFalse(result["is_stale"])
+        self.assertEqual(result["days_since_latest"], 0)
+
+    def test_stale_reports_are_marked_not_reliable_even_with_three_reports(self):
+        for price in (4000, 5000, 6000):
+            self.add(price, days_ago=45)
+        result = self.stats()
+        self.assertEqual(result["count"], 3)
+        self.assertEqual(result["days_since_latest"], 45)
+        self.assertTrue(result["is_stale"])
+        self.assertFalse(result["reliable"])
 
     def test_no_data_returns_empty_summary(self):
         result = self.stats()

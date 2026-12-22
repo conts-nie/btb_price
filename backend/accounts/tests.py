@@ -5,13 +5,14 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import override_settings
-from rest_framework.test import APITestCase
+from rest_framework.test import APIClient, APITestCase
 
 from catalog.models import Area, Category, Item, Location, Unit
 from prices.models import PriceSubmission
 from prices.services import create_submission, review_submission
 
 from .models import Notification, PhoneVerification
+from .testing import register_verified
 from .verification import issue_code
 
 User = get_user_model()
@@ -25,7 +26,7 @@ class AuthTests(APITestCase):
     def register(self, **extra):
         data = {"username": "sokha", "email": "sokha@example.com", "password": PASSWORD, "phone": "012345678"}
         data.update(extra)
-        return self.client.post("/api/auth/register/", data, format="json")
+        return register_verified(self.client, **data)
 
     def login(self, username="sokha", password=PASSWORD):
         return self.client.post(
@@ -37,18 +38,26 @@ class AuthTests(APITestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(User.objects.get(username="sokha").role, "contributor")
 
-    def test_login_returns_token(self):
+    def test_login_sets_httponly_session_cookie_and_no_bearer_token(self):
         self.register()
+        self.client.cookies.clear()
         response = self.login()
         self.assertEqual(response.status_code, 200)
-        self.assertIn("token", response.data)
+        self.assertNotIn("token", response.data)
+        self.assertIn("csrfToken", response.data)
         self.assertIsNotNone(response.data["user"]["last_login"])
+        session_cookie = response.cookies.get("sessionid")
+        self.assertIsNotNone(session_cookie)
+        self.assertTrue(session_cookie["httponly"])
+        self.assertEqual(session_cookie["samesite"], "Lax")
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
 
     def test_me_requires_login(self):
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
 
     def test_banned_user_cannot_login(self):
         self.register()
+        self.client.cookies.clear()
         User.objects.filter(username="sokha").update(is_active=False)
         self.assertEqual(self.login().status_code, 400)
 
@@ -73,7 +82,7 @@ class AuthTests(APITestCase):
                 "role": "admin",
                 "is_active": False,
                 "is_superuser": True,
-                "phone_verified": True,
+                "phone_verified": False,
                 "phone": "+85599888777",
                 "points": 9999,
             },
@@ -91,15 +100,29 @@ class AuthTests(APITestCase):
         self.assertEqual(user.role, User.Role.CONTRIBUTOR)
         self.assertTrue(user.is_active)
         self.assertFalse(user.is_superuser)
-        self.assertFalse(user.phone_verified)
+        self.assertTrue(user.phone_verified)
         self.assertEqual(user.phone, "+85512345678")
         self.assertEqual(user.points, 0)
 
-    def test_change_password_validation_and_token_rotation(self):
+        # Legacy unverified user also cannot self-verify through /api/auth/me/
+        legacy = User.objects.create_user("legacy_unverified", password=PASSWORD, phone="+85512999888")
+        legacy_client = APIClient()
+        legacy_client.force_authenticate(legacy)
+        legacy_res = legacy_client.patch("/api/auth/me/", {"phone_verified": True}, format="json")
+        self.assertEqual(legacy_res.status_code, 200)
+        legacy.refresh_from_db()
+        self.assertFalse(legacy.phone_verified)
+
+    def test_change_password_validation_and_session_invalidation(self):
         self.register()
-        login_res = self.login()
-        old_token = login_res.data["token"]
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {old_token}")
+
+        # Simulate a second browser session for the same user.
+        other_client = APIClient()
+        other_login = other_client.post(
+            "/api/auth/login/", {"username": "sokha", "password": PASSWORD}, format="json"
+        )
+        self.assertEqual(other_login.status_code, 200)
+        self.assertEqual(other_client.get("/api/auth/me/").status_code, 200)
 
         # Wrong current password
         bad_cur = self.client.post(
@@ -128,26 +151,95 @@ class AuthTests(APITestCase):
         self.assertEqual(weak.status_code, 400)
         self.assertIn("new_password", weak.data)
 
-        # Valid change rotates token and updates password
+        # Valid change keeps current session valid and invalidates other sessions
         ok = self.client.post(
             "/api/auth/change-password/",
             {"current_password": PASSWORD, "new_password": "Brand-New-Str0ng-Pass!", "confirm_password": "Brand-New-Str0ng-Pass!"},
             format="json",
         )
         self.assertEqual(ok.status_code, 200)
-        self.assertIn("token", ok.data)
-        self.assertNotEqual(ok.data["token"], old_token)
+        self.assertNotIn("token", ok.data)
         self.assertNotIn("password", ok.data)
 
-        # Old token invalidated, new token works
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {old_token}")
-        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
-        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {ok.data['token']}")
+        # Current session remains authenticated; other session is rejected
         self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+        self.assertEqual(other_client.get("/api/auth/me/").status_code, 401)
 
-        # New password logs in
-        self.client.credentials()
+        # Logout clears current session and new password logs back in
+        self.assertEqual(self.client.post("/api/auth/logout/").status_code, 204)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
         self.assertEqual(self.login(password="Brand-New-Str0ng-Pass!").status_code, 200)
+
+    def test_cookie_auth_enforces_csrf_on_unsafe_requests(self):
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        User.objects.create_user("csrf_user", "csrf@example.com", PASSWORD, phone="+85512345600")
+
+        # Login without CSRF header is blocked with 403
+        blocked_login = csrf_client.post(
+            "/api/auth/login/", {"username": "csrf_user", "password": PASSWORD}, format="json"
+        )
+        self.assertEqual(blocked_login.status_code, 403)
+
+        # Fetch CSRF cookie via /api/auth/csrf/, then login with X-CSRFToken succeeds
+        csrf_res = csrf_client.get("/api/auth/csrf/")
+        self.assertEqual(csrf_res.status_code, 200)
+        token = csrf_res.cookies["csrftoken"].value
+        self.assertTrue(token)
+
+        ok_login = csrf_client.post(
+            "/api/auth/login/",
+            {"username": "csrf_user", "password": PASSWORD},
+            format="json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(ok_login.status_code, 200)
+        self.assertTrue(ok_login.cookies["sessionid"]["httponly"])
+        rotated_csrf = ok_login.cookies["csrftoken"].value
+
+        # Authenticated unsafe request without X-CSRFToken is blocked with 403
+        blocked_patch = csrf_client.patch("/api/auth/me/", {"language": "km"}, format="json")
+        self.assertEqual(blocked_patch.status_code, 403)
+
+        # Authenticated unsafe request with valid X-CSRFToken succeeds
+        ok_patch = csrf_client.patch(
+            "/api/auth/me/", {"language": "km"}, format="json", HTTP_X_CSRFTOKEN=rotated_csrf
+        )
+        self.assertEqual(ok_patch.status_code, 200)
+        self.assertEqual(ok_patch.data["language"], "km")
+
+        # Logout with valid X-CSRFToken invalidates the session
+        ok_logout = csrf_client.post("/api/auth/logout/", HTTP_X_CSRFTOKEN=rotated_csrf)
+        self.assertEqual(ok_logout.status_code, 204)
+        self.assertEqual(csrf_client.get("/api/auth/me/").status_code, 401)
+
+    def test_phone_login_formats_khmer_digits_and_username_rules(self):
+        user = User.objects.create_user(
+            username="Muri Fredd", password=PASSWORD, phone="+85512345678", phone_verified=True
+        )
+        for typed in ("012345678", "012 345 678", "+85512345678", "០១២ ៣៤៥ ៦៧៨", "Muri Fredd"):
+            with self.subTest(typed=typed):
+                c = APIClient()
+                res = c.post("/api/auth/login/", {"username": typed, "password": PASSWORD}, format="json")
+                self.assertEqual(res.status_code, 200)
+                self.assertEqual(res.data["user"]["id"], user.pk)
+
+        # Two unverified accounts sharing one number each authenticate with their own password
+        other_pw = "Another-Str0ng-456!"
+        first = User.objects.create_user(username="share_one", password=PASSWORD, phone="+85598765432")
+        second = User.objects.create_user(username="share_two", password=other_pw, phone="+85598765432")
+        r2 = APIClient().post("/api/auth/login/", {"username": "098765432", "password": other_pw}, format="json")
+        self.assertEqual(r2.data["user"]["id"], second.pk)
+        r1 = APIClient().post("/api/auth/login/", {"username": "098765432", "password": PASSWORD}, format="json")
+        self.assertEqual(r1.data["user"]["id"], first.pk)
+
+        # Username registration rules: extra spaces tidied, digits-only/symbols/duplicate case rejected
+        cache.clear()
+        spaced = self.register(username="  sokha   chan ", phone="011223344", email="")
+        self.assertEqual(spaced.status_code, 201)
+        self.assertEqual(spaced.data["user"]["username"], "sokha chan")
+        self.assertEqual(self.register(username="12345678", phone="011223345", email="").status_code, 400)
+        self.assertEqual(self.register(username="bad/name", phone="011223346", email="").status_code, 400)
+        self.assertEqual(self.register(username="SOKHA CHAN", phone="011223347", email="").status_code, 400)
 
     @override_settings(
         TELEGRAM_BOT_TOKEN="123:test",

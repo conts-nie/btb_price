@@ -36,7 +36,19 @@ class FairPriceLogicTests(SimpleTestCase):
     def test_not_enough_reports_gives_unknown(self):
         result = fair_price([5000, 6000], 5500)
         self.assertEqual(result["label"], "unknown")
+        self.assertFalse(result["reliable"])
         self.assertEqual(result["count"], 2)
+        self.assertEqual(result["min_reports"], 3)
+
+    def test_stale_reports_do_not_produce_dependable_verdict(self):
+        stale_date = timezone.localdate() - timedelta(days=45)
+        result = fair_price(PRICES, 9000, latest_price_date=stale_date)
+        self.assertEqual(result["label"], "unknown")
+        self.assertFalse(result["reliable"])
+        self.assertTrue(result["is_stale"])
+        self.assertEqual(result["days_since_latest"], 45)
+        self.assertIn("45 days old", result["reason"])
+        self.assertEqual(result["normal_range"], {"low": 4550, "high": 6575})
 
     def test_identical_prices_still_have_a_band(self):
         prices = [5000, 5000, 5000]
@@ -84,6 +96,17 @@ class FairPriceEndpointTests(APITestCase):
         result = self.get(price=6000).data
         self.assertEqual(result["count"], 6)
         self.assertEqual(result["normal_range"]["high"], 6575)
+
+    def test_stale_reports_endpoint_returns_unknown_verdict(self):
+        PriceSubmission.objects.filter(item=self.item).update(
+            price_date=timezone.localdate() - timedelta(days=45)
+        )
+        res = self.get(price=9000)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.data["label"], "unknown")
+        self.assertFalse(res.data["reliable"])
+        self.assertTrue(res.data["is_stale"])
+        self.assertEqual(res.data["days_since_latest"], 45)
 
     def test_input_is_validated(self):
         self.assertEqual(self.get(price=0).status_code, 400)

@@ -10,14 +10,30 @@ from .verification import normalize_phone
 User = get_user_model()
 
 
-class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True, validators=[validate_password])
+class RegisterSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150)
+    password = serializers.CharField(
+        write_only=True,
+        trim_whitespace=False,
+        validators=[validate_password],
+    )
     phone = serializers.CharField(max_length=25)
-    email = serializers.EmailField(required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    language = serializers.CharField(required=False, allow_blank=True, default="en")
 
-    class Meta:
-        model = User
-        fields = ("id", "username", "email", "phone", "language", "password")
+    def validate_username(self, value):
+        cleaned = " ".join((value or "").split())
+        if not cleaned:
+            raise serializers.ValidationError("Username is required.")
+        try:
+            UsernameWithSpacesValidator()(cleaned)
+        except DjangoValidationError as err:
+            raise serializers.ValidationError(list(err.messages))
+        if not any(ch.isalpha() for ch in cleaned):
+            raise serializers.ValidationError("Username must contain at least one letter.")
+        if User.objects.filter(username__iexact=cleaned).exists():
+            raise serializers.ValidationError("A user with that username already exists.")
+        return cleaned
 
     def validate_phone(self, value):
         try:
@@ -29,19 +45,25 @@ class RegisterSerializer(serializers.ModelSerializer):
         return phone
 
     def validate_email(self, value):
-        value = value.strip()
+        value = (value or "").strip()
         if value and User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("This email is already registered.")
         return value
 
-    def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+    def validate_language(self, value):
+        cleaned = (value or "").strip() or "en"
+        if cleaned not in ("en", "km"):
+            raise serializers.ValidationError("Language must be 'en' or 'km'.")
+        return cleaned
 
 
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
     is_moderator = serializers.BooleanField(read_only=True)
     can_submit_prices = serializers.BooleanField(read_only=True)
+    can_book_drivers = serializers.BooleanField(read_only=True)
+    is_driver = serializers.BooleanField(read_only=True)
+    is_approved_driver = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -49,13 +71,22 @@ class UserSerializer(serializers.ModelSerializer):
             "id", "username", "first_name", "last_name", "full_name",
             "email", "phone", "phone_verified", "language",
             "role", "points", "is_active", "is_moderator", "can_submit_prices",
+            "can_book_drivers", "is_driver", "is_approved_driver",
             "is_superuser", "date_joined", "last_login",
         )
         read_only_fields = (
             "id", "phone", "phone_verified", "role", "points",
             "is_active", "is_moderator", "can_submit_prices",
+            "can_book_drivers", "is_driver", "is_approved_driver",
             "is_superuser", "date_joined", "last_login",
         )
+
+    def get_is_approved_driver(self, obj):
+        try:
+            profile = obj.driver_profile
+        except Exception:
+            return False
+        return bool(profile is not None and profile.approval_status == "approved")
 
     def to_representation(self, instance):
         data = super().to_representation(instance)

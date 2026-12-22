@@ -11,6 +11,11 @@ class SpaServingTests(TestCase):
             with self.subTest(route=route):
                 res = self.client.get(route)
                 self.assertEqual(res.status_code, 200)
+                self.assertEqual(
+                    res.headers.get("Referrer-Policy"),
+                    "strict-origin-when-cross-origin",
+                )
+                self.assertIn("no-store", res.headers.get("Cache-Control", ""))
                 body = res.content.decode("utf-8")
                 self.assertIn('<div id="root"></div>', body)
                 self.assertIn("/static/assets/", body)

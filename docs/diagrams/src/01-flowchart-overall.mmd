@@ -1,0 +1,22 @@
+flowchart TD
+    A([Start]) --> B[Open website / SPA]
+    B --> C{Logged in?}
+    C -- No --> D[Browse items, prices, fair-price checker]
+    D --> E{Want to contribute?}
+    E -- No --> Z([End])
+    E -- Yes --> F[Register: 2-step Telegram OTP]
+    F --> G[Login]
+    C -- Yes --> H{Role}
+    G --> H
+    H -- Contributor --> I{Phone verified?}
+    I -- No --> J[Verify phone via Telegram OTP]
+    J --> I
+    I -- Yes --> K[Submit price / rate item / like / comment / confirm]
+    K --> L[(Price submission: pending)]
+    H -- Moderator --> M[Manage dashboard]
+    M --> N[Review queue: approve or reject]
+    M --> O[Manage items, categories, units, areas, locations, banners]
+    M --> P[Manage users and comments]
+    L --> N
+    N --> Q[Notify submitter]
+    Q --> Z

@@ -1,6 +1,6 @@
 from django.contrib import admin, messages
 
-from .models import Area, Category, Item, Location, Unit
+from .models import Area, Category, Item, ItemRating, Location, Unit
 
 admin.site.register(Category)
 admin.site.register(Unit)
@@ -29,3 +29,11 @@ class LocationAdmin(admin.ModelAdmin):
     def approve_places(self, request, queryset):
         updated = queryset.filter(is_approved=False).update(is_approved=True)
         self.message_user(request, f"{updated} place(s) approved.", messages.SUCCESS)
+
+
+@admin.register(ItemRating)
+class ItemRatingAdmin(admin.ModelAdmin):
+    list_display = ("item", "user", "stars", "created_at", "updated_at")
+    list_filter = ("stars", "created_at")
+    search_fields = ("item__name_en", "item__name_km", "user__username")
+    list_select_related = ("item", "user")

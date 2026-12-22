@@ -1,0 +1,160 @@
+erDiagram
+    USER {
+        int id PK
+        string username UK
+        string email
+        string phone
+        bool phone_verified
+        bigint telegram_user_id UK
+        string role "contributor, driver, admin"
+        string language
+        int points
+        bool is_active
+        bool is_superuser
+        datetime date_joined
+    }
+    PHONE_VERIFICATION {
+        int id PK
+        int user_id FK "nullable"
+        string purpose "register or change"
+        string phone
+        string ip_address
+        string token UK
+        bigint telegram_user_id
+        string code_hash
+        int attempts
+        datetime expires_at
+        datetime used_at
+    }
+    NOTIFICATION {
+        int id PK
+        int recipient_id FK
+        string kind
+        string title
+        string message
+        json metadata
+        string link_url
+        bool is_read
+        datetime created_at
+    }
+    CATEGORY {
+        int id PK
+        string name_en UK
+        string name_km
+    }
+    UNIT {
+        int id PK
+        string name_en UK
+        string name_km
+    }
+    ITEM {
+        int id PK
+        int category_id FK
+        int unit_id FK
+        string name_en
+        string name_km
+        bool is_active
+    }
+    AREA {
+        int id PK
+        string name UK
+        string type "city, district, market_area"
+    }
+    LOCATION {
+        int id PK
+        int area_id FK
+        string name
+        string address
+        string google_place_id UK
+        decimal latitude
+        decimal longitude
+        bool is_approved
+    }
+    ITEM_RATING {
+        int id PK
+        int item_id FK
+        int user_id FK
+        int stars "1 to 5"
+        datetime created_at
+        datetime updated_at
+    }
+    PRICE_SUBMISSION {
+        int id PK
+        int item_id FK "nullable"
+        int category_id FK "nullable"
+        int location_id FK
+        int user_id FK
+        int verified_by_id FK "nullable"
+        string suggested_name
+        int price_riel
+        date price_date
+        string description
+        string source "user or team"
+        string status "pending, approved, rejected"
+        string price_status "pending, current, outdated, rejected"
+        datetime verified_at
+        bool is_outlier
+        bool is_duplicate
+        bool is_hidden_by_owner
+        string flag_note
+        datetime created_at
+    }
+    SUBMISSION_PHOTO {
+        int id PK
+        int submission_id FK
+        string image
+        string photo_type "receipt, menu, other"
+        datetime uploaded_at
+    }
+    MODERATION_REVIEW {
+        int id PK
+        int submission_id FK
+        int reviewer_id FK
+        string decision "approved or rejected"
+        text reason
+        datetime reviewed_at
+    }
+    PRICE_LIKE {
+        int id PK
+        int submission_id FK
+        int user_id FK
+        datetime created_at
+    }
+    PRICE_COMMENT {
+        int id PK
+        int submission_id FK
+        int user_id FK
+        string text
+        datetime created_at
+    }
+    PRICE_CONFIRMATION {
+        int id PK
+        int submission_id FK
+        int user_id FK
+        datetime confirmed_at
+    }
+
+    USER ||--o{ PHONE_VERIFICATION : "verifies via"
+    USER ||--o{ NOTIFICATION : "receives"
+    USER ||--o{ PRICE_SUBMISSION : "submits"
+    USER |o--o{ PRICE_SUBMISSION : "verifies"
+    USER ||--o{ MODERATION_REVIEW : "reviews"
+    USER ||--o{ ITEM_RATING : "rates"
+    USER ||--o{ PRICE_LIKE : "likes"
+    USER ||--o{ PRICE_COMMENT : "comments"
+    USER ||--o{ PRICE_CONFIRMATION : "confirms"
+
+    CATEGORY ||--o{ ITEM : "contains"
+    UNIT ||--o{ ITEM : "measures"
+    CATEGORY |o--o{ PRICE_SUBMISSION : "categorizes"
+    ITEM ||--o{ ITEM_RATING : "rated by"
+    ITEM |o--o{ PRICE_SUBMISSION : "priced in"
+
+    AREA ||--o{ LOCATION : "groups"
+    LOCATION ||--o{ PRICE_SUBMISSION : "reported at"
+
+    PRICE_SUBMISSION ||--o{ SUBMISSION_PHOTO : "has proof"
+    PRICE_SUBMISSION ||--o{ MODERATION_REVIEW : "audited by"
+    PRICE_SUBMISSION ||--o{ PRICE_LIKE : "liked by"
+    PRICE_SUBMISSION ||--o{ PRICE_COMMENT : "discussed in"
+    PRICE_SUBMISSION ||--o{ PRICE_CONFIRMATION : "confirmed by"

@@ -22,10 +22,21 @@ environ.Env.read_env(BASE_DIR / ".env")
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
-CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
+if DEBUG and "10.0.2.2" not in ALLOWED_HOSTS:
+    # Allow the Android emulator host alias to reach Django during local development.
+    ALLOWED_HOSTS = [*ALLOWED_HOSTS, "10.0.2.2"]
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS",
+    default=["http://localhost:5173", "http://127.0.0.1:5173"] if DEBUG else [],
+)
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
     default=["http://localhost:5173", "http://127.0.0.1:5173"],
+)
+CORS_ALLOWED_ORIGIN_REGEXES = env.list(
+    "CORS_ALLOWED_ORIGIN_REGEXES",
+    # Flutter web (`flutter run -d chrome`) binds to a random localhost port in dev.
+    default=[r"^http://(localhost|127\.0\.0\.1):\d+$"] if DEBUG else [],
 )
 CORS_ALLOW_CREDENTIALS = True
 
@@ -45,10 +56,13 @@ if USE_HTTPS:
     SECURE_HSTS_PRELOAD = False
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+# Sends origin-only Referer on cross-origin requests so OpenStreetMap tile servers
+# accept map tile requests under OSM's Tile Usage Policy (no path/query leakage).
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False  # Read by the SPA to send the X-CSRFToken header on unsafe requests.
 CSRF_COOKIE_SAMESITE = "Lax"
 
 # Logging in lasts until the browser is closed, and 12 hours at most.
@@ -67,13 +81,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "django.contrib.humanize",
     "corsheaders",
     "rest_framework",
     "rest_framework.authtoken",
     "accounts",
     "catalog",
     "prices",
+    "bookings",
     "web",
 ]
 
@@ -102,7 +116,6 @@ TEMPLATES = [
                 "django.template.context_processors.i18n",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                "web.context_processors.pending_submissions_count",
             ],
         },
     },
@@ -158,6 +171,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [FRONTEND_DIST_DIR] if FRONTEND_DIST_DIR.exists() else []
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
 
 # ----- Email -----
 # Development: emails are printed in the terminal.
@@ -185,13 +199,20 @@ else:
 # ----- API -----
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "accounts.authentication.BearerTokenAuthentication",
-        "rest_framework.authentication.SessionAuthentication",
+        "accounts.authentication.CookieSessionAuthentication",
+        "rest_framework.authentication.TokenAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ],
-    "DEFAULT_THROTTLE_RATES": {"auth": "10/min", "submit": "30/hour"},
+    "DEFAULT_THROTTLE_RATES": {
+        "auth": "10/min",
+        "register_status": "60/min",
+        "submit": "30/hour",
+        "rate": "60/hour",
+        "confirm": "30/hour",
+        "booking": "20/hour",
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 20,
 }
@@ -199,16 +220,17 @@ REST_FRAMEWORK = {
 # ----- Price Guide rules -----
 USD_TO_KHR = 4000  # fixed rate used to convert dollar prices to riel
 PRICE_WINDOW_DAYS = 90
+PRICE_STALE_DAYS = 30
+PRICE_FRESHNESS_RECENT_DAYS = 30
+PRICE_FRESHNESS_AGING_DAYS = 90
+PRICE_FRESHNESS_RECHECK_DAYS = 180
 MIN_REPORTS_FOR_SUMMARY = 3
+MIN_RATINGS_FOR_TOP = 3      # an item needs this many ratings to count as "top rated"
+TOP_RATED_MIN_AVG = 4.0      # average needed for the "high rated" badge and filter
 OUTLIER_RATIO = 3
 OUTLIER_IQR_FACTOR = 3
 OUTLIER_MIN_REPORTS_FOR_IQR = 5
 DUPLICATE_WINDOW_DAYS = 1
-
-# ----- Login -----
-LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "home"
-LOGOUT_REDIRECT_URL = "home"
 
 # ----- Telegram phone verification -----
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
@@ -217,3 +239,12 @@ TELEGRAM_DEV_MODE = env.bool("TELEGRAM_DEV_MODE", default=False)
 PHONE_CODE_TTL_MINUTES = 10
 PHONE_CODE_MAX_ATTEMPTS = 5
 DEFAULT_PHONE_COUNTRY_CODE = "855"
+
+# ----- Driver bookings -----
+BOOKING_PENDING_TTL_MINUTES = 30
+BOOKING_ACCEPTED_TTL_MINUTES = 30
+BOOKING_BUFFER_MINUTES = 0
+BOOKING_MIN_NOTICE_MINUTES = 15
+BOOKING_MAX_PENDING_PER_VISITOR = 3
+BOOKING_DEFAULT_DURATION_MINUTES = 120
+BOOKING_MAX_DURATION_MINUTES = 720

@@ -1,17 +1,18 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
+  Car,
   ClipboardCheck,
   ExternalLink,
   Images,
   LayoutDashboard,
   LogOut,
+  MapPinned,
   MessageSquareWarning,
   Package,
   Settings,
   Users,
 } from "lucide-react";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { useAuth } from "../hooks/useAuth";
 import {
   Sidebar,
@@ -39,6 +40,8 @@ const NAV_GROUPS = [
     labelKey: "sidebar.management",
     items: [
       { to: "/manage/catalog", icon: Package, labelKey: "sidebar.catalog" },
+      { to: "/manage/drivers", icon: Car, labelKey: "sidebar.drivers" },
+      { to: "/manage/destinations", icon: MapPinned, labelKey: "sidebar.destinations" },
       { to: "/manage/banners", icon: Images, labelKey: "sidebar.banners" },
       { to: "/manage/comments", icon: MessageSquareWarning, labelKey: "sidebar.comments" },
     ],

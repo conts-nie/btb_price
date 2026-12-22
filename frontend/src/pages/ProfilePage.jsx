@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Circle,
   Clock,
-  ExternalLink,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -29,6 +28,7 @@ import {
 } from "../api/auth";
 import { extractApiError } from "../api/client";
 import { ErrorAlert } from "../components/Feedback";
+import { PhoneVerificationPanel } from "../components/PhoneVerificationPanel";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,7 +119,7 @@ function ProfileSkeleton() {
 }
 
 export function ProfilePage() {
-  const { user, setUser, updateToken, isModerator } = useAuth();
+  const { user, setUser, isModerator } = useAuth();
   const { lang, setLang } = useLanguage();
   const { t } = useTranslation();
 
@@ -145,7 +145,6 @@ export function ProfilePage() {
   const [verifyState, setVerifyState] = useState(null);
   const [changingPhone, setChangingPhone] = useState(false);
   const [phoneInput, setPhoneInput] = useState(user?.phone || "");
-  const [codeInput, setCodeInput] = useState("");
   const [startingVerify, setStartingVerify] = useState(false);
   const [confirmingCode, setConfirmingCode] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState("");
@@ -292,14 +291,13 @@ export function ProfilePage() {
     }
   };
 
-  const handleStartVerification = async (e) => {
-    e.preventDefault();
+  const triggerStartVerification = async (targetPhone) => {
     if (startingVerify) return;
     setVerifyError("");
     setVerifyMsg("");
     setPhoneFieldError("");
 
-    const cleanedPhone = phoneInput.trim();
+    const cleanedPhone = (targetPhone || "").trim();
     if (!cleanedPhone) {
       setPhoneFieldError(t("profile.phoneRequired"));
       return;
@@ -322,24 +320,21 @@ export function ProfilePage() {
     }
   };
 
-  const handleConfirmCode = async (e) => {
+  const handleStartVerification = async (e) => {
     e.preventDefault();
-    if (confirmingCode) return;
+    await triggerStartVerification(phoneInput);
+  };
+
+  const handleConfirmCode = async (cleanedCode) => {
+    if (confirmingCode) return false;
     setVerifyError("");
     setVerifyMsg("");
     setCodeFieldError("");
-
-    const cleanedCode = codeInput.trim();
-    if (!/^\d{6}$/.test(cleanedCode)) {
-      setCodeFieldError(t("profile.codeInvalidLength"));
-      return;
-    }
 
     setConfirmingCode(true);
     try {
       const res = await confirmPhoneVerification(cleanedCode);
       setUser(res.user);
-      setCodeInput("");
       setChangingPhone(false);
       setVerifyMsg(t("profile.phoneVerifiedSuccess"));
       const freshVer = await getPhoneVerification().catch(() => null);
@@ -347,6 +342,7 @@ export function ProfilePage() {
         setVerifyState(freshVer);
         setPhoneInput(freshVer.phone || res.user.phone || "");
       }
+      return true;
     } catch (err) {
       const parsed = extractApiError(err, t("errors.invalidCode"));
       if (parsed.fields?.code) {
@@ -354,6 +350,7 @@ export function ProfilePage() {
       } else {
         setVerifyError(parsed.message);
       }
+      return false;
     } finally {
       setConfirmingCode(false);
     }
@@ -398,14 +395,11 @@ export function ProfilePage() {
 
     setSavingPassword(true);
     try {
-      const res = await changePassword({
+      await changePassword({
         current_password: currentPassword,
         new_password: newPassword,
         confirm_password: confirmPassword,
       });
-      if (res?.token) {
-        updateToken(res.token);
-      }
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -805,65 +799,19 @@ export function ProfilePage() {
                       )}
                     </form>
 
-                    {verifyState?.has_active_verification && (
-                      <div className="rounded-lg border border-zinc-200 bg-white p-3.5 space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold text-zinc-900">
-                            {t("profile.step1Title")}
-                          </span>
-                          {verifyState.pending_phone && (
-                            <Badge variant="info">
-                              {t("profile.pendingPhoneNote", { phone: verifyState.pending_phone })}
-                            </Badge>
-                          )}
-                        </div>
-                        {verifyState.bot_link ? (
-                          <Button asChild variant="outline" size="sm">
-                            <a href={verifyState.bot_link} target="_blank" rel="noreferrer">
-                              <ExternalLink size={15} strokeWidth={2} />
-                              {t("profile.openTelegramBot")}
-                            </a>
-                          </Button>
-                        ) : (
-                          <p className="text-xs text-zinc-500">{t("profile.botNotConfigured")}</p>
-                        )}
-                        {verifyState.dev_mode && (
-                          <p className="text-xs text-zinc-500">{t("profile.devModeHint")}</p>
-                        )}
-                      </div>
-                    )}
-
-                    <form onSubmit={handleConfirmCode} className="space-y-1.5" noValidate>
-                      <Label htmlFor="v-code">{t("profile.step2Title")}</Label>
-                      <div className="flex flex-col gap-2 sm:flex-row">
-                        <Input
-                          id="v-code"
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={codeInput}
-                          onChange={(e) => {
-                            setCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6));
-                            setCodeFieldError("");
-                          }}
-                          placeholder={t("profile.codePlaceholder")}
-                          className="bg-white tracking-widest font-mono"
-                          required
-                        />
-                        <Button
-                          type="submit"
-                          variant="default"
-                          disabled={confirmingCode}
-                          className="shrink-0"
-                        >
-                          <ShieldCheck size={16} strokeWidth={2} />
-                          {confirmingCode ? t("profile.verifying") : t("profile.verifyBtn")}
-                        </Button>
-                      </div>
-                      {codeFieldError && (
-                        <p className="text-xs font-medium text-destructive">{codeFieldError}</p>
-                      )}
-                    </form>
+                    <PhoneVerificationPanel
+                      state={verifyState}
+                      onConfirm={handleConfirmCode}
+                      onRestart={
+                        verifyState?.has_active_verification
+                          ? () => triggerStartVerification(phoneInput || verifyState.pending_phone)
+                          : undefined
+                      }
+                      confirming={confirmingCode}
+                      restarting={startingVerify}
+                      codeError={codeFieldError}
+                      onClearCodeError={() => setCodeFieldError("")}
+                    />
                   </div>
                 )}
               </div>

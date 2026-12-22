@@ -1,16 +1,27 @@
+import io
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.utils import timezone
+from PIL import Image
 from rest_framework.test import APITestCase
 
-from prices.models import PriceSubmission
+from prices.models import PriceSubmission, SubmissionPhoto
 
 from .models import Area, Category, Item, Location, Unit
 
 User = get_user_model()
+
+
+def make_photo(name="proof.png"):
+    buf = io.BytesIO()
+    Image.new("RGB", (10, 10), "white").save(buf, "PNG")
+    return SimpleUploadedFile(name, buf.getvalue(), content_type="image/png")
 
 
 class CatalogApiTests(APITestCase):
@@ -59,6 +70,16 @@ class CatalogApiTests(APITestCase):
         self.assertEqual(tuk["report_count"], 0)
         self.assertIsNone(tuk["average_price"])
         self.assertFalse(tuk["reliable"])
+        self.assertFalse(tuk["is_stale"])
+
+    def test_stale_item_is_flagged_as_not_reliable(self):
+        for price in (4000, 5000, 6000):
+            self.add(self.rice, price, days_ago=45)
+        rice = self.rows()["Fried rice"]
+        self.assertEqual(rice["report_count"], 3)
+        self.assertEqual(rice["days_since_latest"], 45)
+        self.assertTrue(rice["is_stale"])
+        self.assertFalse(rice["reliable"])
 
     def test_inactive_item_is_hidden(self):
         self.rice.is_active = False
@@ -122,3 +143,48 @@ class CatalogApiTests(APITestCase):
 
     def test_item_detail_unknown_id_is_404(self):
         self.assertEqual(self.client.get("/api/catalog/items/9999/").status_code, 404)
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_item_list_photo_matches_price_aggregate_filters(self):
+        # Invalid photos (pending, rejected, outlier, duplicate, expired) must never be selected.
+        for name, kwargs in (
+            ("pending.png", {"status": "pending"}),
+            ("rejected.png", {"status": "rejected"}),
+            ("outlier.png", {"is_outlier": True}),
+            ("duplicate.png", {"is_duplicate": True}),
+            ("expired.png", {"days_ago": 100}),
+        ):
+            sub = self.add(self.rice, 5000, location=self.loc_a, **kwargs)
+            SubmissionPhoto.objects.create(submission=sub, image=make_photo(name))
+
+        rice = self.rows()["Fried rice"]
+        self.assertEqual(rice["report_count"], 0)
+        self.assertIsNone(rice["latest_photo"])
+
+        # Add recent approved photos in two different areas/locations.
+        sub_a = self.add(self.rice, 5000, location=self.loc_a, days_ago=2)
+        photo_a = SubmissionPhoto.objects.create(submission=sub_a, image=make_photo("area_a.png"))
+
+        # Filtering to area B or location B where there are no photos must return None.
+        rice_area_b = self.rows(f"?area={self.area_b.id}")["Fried rice"]
+        self.assertEqual(rice_area_b["report_count"], 0)
+        self.assertIsNone(rice_area_b["latest_photo"])
+
+        rice_loc_b = self.rows(f"?location={self.loc_b.id}")["Fried rice"]
+        self.assertEqual(rice_loc_b["report_count"], 0)
+        self.assertIsNone(rice_loc_b["latest_photo"])
+
+        # Filtering to area A / location A returns area A's photo.
+        rice_area_a = self.rows(f"?area={self.area_a.id}")["Fried rice"]
+        self.assertEqual(rice_area_a["report_count"], 1)
+        self.assertIn("area_a", rice_area_a["latest_photo"])
+
+        # Add a newer photo in area B and verify each filter returns only its own photo.
+        sub_b = self.add(self.rice, 7000, location=self.loc_b, days_ago=0)
+        photo_b = SubmissionPhoto.objects.create(submission=sub_b, image=make_photo("area_b.png"))
+
+        self.assertIn("area_b", self.rows()["Fried rice"]["latest_photo"])
+        self.assertIn(photo_a.image.name.split("/")[-1].split(".")[0], self.rows(f"?area={self.area_a.id}")["Fried rice"]["latest_photo"])
+        self.assertIn(photo_a.image.name.split("/")[-1].split(".")[0], self.rows(f"?location={self.loc_a.id}")["Fried rice"]["latest_photo"])
+        self.assertIn(photo_b.image.name.split("/")[-1].split(".")[0], self.rows(f"?area={self.area_b.id}")["Fried rice"]["latest_photo"])
+        self.assertIn(photo_b.image.name.split("/")[-1].split(".")[0], self.rows(f"?location={self.loc_b.id}")["Fried rice"]["latest_photo"])

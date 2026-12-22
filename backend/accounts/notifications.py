@@ -224,3 +224,77 @@ def notify_new_comment(comment):
     if not records:
         return []
     return Notification.objects.bulk_create(records)
+
+
+def notify_driver_application(profile):
+    """Notify all active moderators when a driver submits an application for review."""
+    moderators = list(_active_moderators(exclude_user_id=profile.user_id))
+    if not moderators:
+        return []
+    records = [
+        Notification(
+            recipient=mod,
+            kind=Notification.Kind.DRIVER_APPLICATION,
+            title="New driver application",
+            message=f"{profile.display_name} ({profile.vehicle_plate}) submitted a driver verification request."[:300],
+            metadata={
+                "driver_id": profile.pk,
+                "display_name": profile.display_name,
+                "vehicle_plate": profile.vehicle_plate,
+            },
+            link_url="/manage/drivers",
+        )
+        for mod in moderators
+    ]
+    return Notification.objects.bulk_create(records)
+
+
+def notify_driver_reviewed(profile, decision, reason=""):
+    """Notify a driver when an admin approves, rejects, or suspends their profile."""
+    if decision == "approved":
+        title = "Driver profile approved"
+        message = "Your driver profile is approved. Visitors can now find and book you."
+    elif decision == "suspended":
+        title = "Driver profile suspended"
+        suffix = f" Reason: {reason}" if reason else ""
+        message = f"Your driver profile has been suspended.{suffix}"
+    else:
+        title = "Driver application rejected"
+        suffix = f" Reason: {reason}" if reason else ""
+        message = f"Your driver application was rejected.{suffix}"
+
+    return Notification.objects.create(
+        recipient_id=profile.user_id,
+        kind=Notification.Kind.DRIVER_REVIEWED,
+        title=title,
+        message=message[:300],
+        metadata={
+            "driver_id": profile.pk,
+            "approval_status": decision,
+            "reason": reason or "",
+        },
+        link_url="/driver/profile",
+    )
+
+
+def notify_booking_event(recipient_id, kind, title, message, booking, link_url="/my-bookings"):
+    """Create a booking lifecycle notification for a visitor or driver."""
+    if not recipient_id:
+        return None
+    return Notification.objects.create(
+        recipient_id=recipient_id,
+        kind=kind,
+        title=title[:160],
+        message=message[:300],
+        metadata={
+            "booking_id": booking.pk,
+            "status": booking.status,
+            "destination_id": booking.destination_id,
+            "driver_id": booking.driver_id,
+            "travel_date": booking.travel_date.isoformat() if booking.travel_date else "",
+            "pickup_time": booking.pickup_time.strftime("%H:%M") if booking.pickup_time else "",
+            "quoted_fare_riel": booking.quoted_fare_riel,
+            "agreed_fare_riel": booking.agreed_fare_riel,
+        },
+        link_url=link_url,
+    )

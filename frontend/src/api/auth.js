@@ -1,7 +1,19 @@
 import api from "./client";
 
-export const registerUser = (payload) =>
-  api.post("/auth/register/", payload).then((res) => res.data);
+export const fetchCsrfToken = () =>
+  api.get("/auth/csrf/").then((res) => res.data);
+
+export const startRegistration = (payload) =>
+  api.post("/auth/register/start/", payload).then((res) => res.data);
+
+export const getRegistrationStatus = () =>
+  api.get("/auth/register/status/").then((res) => res.data);
+
+export const confirmRegistration = (code) =>
+  api.post("/auth/register/confirm/", { code }).then((res) => res.data);
+
+export const cancelRegistration = () =>
+  api.post("/auth/register/cancel/").then((res) => res.data);
 
 export const loginUser = (payload) =>
   api.post("/auth/login/", payload).then((res) => res.data);

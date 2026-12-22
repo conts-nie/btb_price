@@ -12,10 +12,13 @@ from django.utils.safestring import mark_safe
 
 from catalog.models import Item, Location, Unit
 
-from .models import ModerationReview, PriceSubmission, SubmissionPhoto
+from .freshness import calculate_freshness
+from .models import ModerationReview, PriceConfirmation, PriceSubmission, SubmissionPhoto
 from .quality import evaluate_flags
-from .serializers import MAX_AGE_DAYS, MAX_PRICE_RIEL
-from .services import AlreadyReviewed, Flagged, ItemRequired, PlaceNotApproved, review_submission
+from .serializers import MAX_AGE_DAYS, MAX_DESCRIPTION_LENGTH, MAX_PRICE_RIEL
+from .services import (
+    AlreadyReviewed, Flagged, ItemRequired, PlaceNotApproved, clean_description, review_submission,
+)
 from .stats import approved_prices, fair_price, summarize
 
 admin.site.site_header = "Battambang Price Guide · Moderation"
@@ -24,6 +27,18 @@ admin.site.index_title = "Review prices and manage data"
 
 Status = PriceSubmission.Status
 STATUS_COLORS = {"pending": "#b58900", "approved": "#2e9e5b", "rejected": "#d64533"}
+PRICE_STATUS_COLORS = {
+    "pending": "#b58900",
+    "current": "#2e9e5b",
+    "outdated": "#6c757d",
+    "rejected": "#d64533",
+}
+FRESHNESS_COLORS = {
+    "recently_verified": "#2e9e5b",
+    "getting_old": "#b58900",
+    "needs_rechecking": "#d97706",
+    "possibly_outdated": "#d64533",
+}
 FAIR_TEXT = {
     "cheap": "Cheaper than usual",
     "normal": "Normal price",
@@ -109,7 +124,10 @@ class ReviewForm(forms.ModelForm):
 
     class Meta:
         model = PriceSubmission
-        fields = ("category", "item", "location", "price_riel", "price_date")
+        fields = ("category", "item", "location", "price_riel", "price_date", "description")
+        widgets = {
+            "description": forms.Textarea(attrs={"rows": 3, "maxlength": MAX_DESCRIPTION_LENGTH}),
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -147,6 +165,14 @@ class ReviewForm(forms.ModelForm):
             raise forms.ValidationError(f"The date must be within the last {MAX_AGE_DAYS} days.")
         return value
 
+    def clean_description(self):
+        cleaned = clean_description(self.cleaned_data.get("description", ""))
+        if len(cleaned) > MAX_DESCRIPTION_LENGTH:
+            raise forms.ValidationError(
+                f"Description must be {MAX_DESCRIPTION_LENGTH} characters or fewer."
+            )
+        return cleaned
+
     def clean(self):
         cleaned = super().clean()
         item = cleaned.get("item")
@@ -180,13 +206,16 @@ class PriceSubmissionAdmin(admin.ModelAdmin):
     actions = ["approve_selected", "reject_selected"]
     ordering = ("created_at",)
     list_per_page = 25
-    list_select_related = ("item", "location", "user")
+    list_select_related = ("item", "location", "user", "verified_by")
     list_display = (
         "what", "price", "place", "price_date", "source", "user",
-        "checks", "photo_count", "status_badge",
+        "checks", "photo_count", "status_badge", "price_status_badge", "freshness_badge",
     )
-    list_filter = (StatusFilter, NeedsFilter, "source", "is_outlier", "is_duplicate", "location__area")
-    search_fields = ("item__name_en", "suggested_name", "location__name", "user__username")
+    list_filter = (
+        StatusFilter, NeedsFilter, "price_status", "source", "is_outlier", "is_duplicate",
+        "is_hidden_by_owner", "location__area",
+    )
+    search_fields = ("item__name_en", "suggested_name", "description", "location__name", "user__username")
 
     # ----- queue columns -----
     def get_queryset(self, request):
@@ -215,6 +244,8 @@ class PriceSubmissionAdmin(admin.ModelAdmin):
             labels.append("Outlier")
         if obj.is_duplicate:
             labels.append("Duplicate")
+        if obj.is_hidden_by_owner:
+            labels.append("Hidden by user")
         if not labels:
             return "OK"
         return format_html('<b style="color:#d64533">{}</b>', ", ".join(labels))
@@ -227,6 +258,28 @@ class PriceSubmissionAdmin(admin.ModelAdmin):
     def status_badge(self, obj):
         return format_html(
             '<b style="color:{}">{}</b>', STATUS_COLORS.get(obj.status, "#555"), obj.get_status_display()
+        )
+
+    @admin.display(description="History status", ordering="price_status")
+    def price_status_badge(self, obj):
+        return format_html(
+            '<b style="color:{}">{}</b>',
+            PRICE_STATUS_COLORS.get(obj.price_status, "#555"),
+            obj.get_price_status_display(),
+        )
+
+    @admin.display(description="Freshness")
+    def freshness_badge(self, obj):
+        if obj.status != Status.APPROVED:
+            return "—"
+        info = calculate_freshness(obj.verified_at or obj.created_at)
+        if not info["status"]:
+            return "—"
+        return format_html(
+            '<span style="color:{}">{} ({}d)</span>',
+            FRESHNESS_COLORS.get(info["status"], "#555"),
+            info["label"],
+            info["days_since_verified"],
         )
 
     # ----- the review page -----
@@ -305,21 +358,27 @@ class PriceSubmissionAdmin(admin.ModelAdmin):
         if obj is None:
             return ()
         fields = [
-            "user", "source", "created_at", "status_badge", "suggested_name", "place_note",
+            "user", "source", "created_at", "status_badge", "price_status_badge",
+            "verified_by", "verified_at", "freshness_badge", "suggested_name", "place_note",
             "photos_preview", "price_context", "flag_report", "review_history",
         ]
         if obj.status != Status.PENDING:
-            fields += ["category", "item", "location", "price_riel", "price_date"]
+            fields += ["category", "item", "location", "price_riel", "price_date", "description"]
         return fields
 
     def get_fieldsets(self, request, obj=None):
         if obj is None:
             return [(None, {"fields": (
                 "category", "item", "new_item_name_en", "new_item_name_km", "new_item_unit",
-                "location", "price_riel", "price_date", "decision", "confirm_flagged", "reason",
+                "location", "price_riel", "price_date", "description", "decision", "confirm_flagged", "reason",
             )})]
-        who = ("Submission", {"fields": ("user", "source", "created_at", "status_badge")})
-        evidence = ("Evidence", {"fields": ("photos_preview", "price_context", "flag_report")})
+        who = ("Submission", {
+            "fields": (
+                "user", "source", "created_at", "status_badge", "price_status_badge",
+                "verified_by", "verified_at", "freshness_badge",
+            )
+        })
+        evidence = ("Evidence", {"fields": ("photos_preview", "description", "price_context", "flag_report")})
         history = ("Review history", {"fields": ("review_history",)})
         if obj.status == Status.PENDING:
             return [
@@ -348,6 +407,24 @@ class PriceSubmissionAdmin(admin.ModelAdmin):
     def get_inline_instances(self, request, obj=None):
         # Photos can be attached when adding a team price, and are read-only afterwards.
         return super().get_inline_instances(request, obj) if obj is None else []
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.status == Status.APPROVED:
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def delete_queryset(self, request, queryset):
+        approved_count = queryset.filter(status=Status.APPROVED).count()
+        deletable = queryset.exclude(status=Status.APPROVED)
+        deleted_count = deletable.count()
+        if deleted_count:
+            deletable.delete()
+        if approved_count:
+            self.message_user(
+                request,
+                f"Skipped {approved_count} approved historical price record(s); approved prices are preserved.",
+                messages.WARNING,
+            )
 
     # ----- decisions -----
     def save_model(self, request, obj, form, change):
@@ -472,6 +549,22 @@ class ModerationReviewAdmin(admin.ModelAdmin):
 
     list_display = ("submission", "decision", "reviewer", "reviewed_at", "reason")
     list_filter = ("decision",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(PriceConfirmation)
+class PriceConfirmationAdmin(admin.ModelAdmin):
+    """Read-only visitor confirmation activity."""
+
+    list_display = ("submission", "user", "confirmed_at")
+    list_filter = ("confirmed_at",)
+    search_fields = ("user__username", "submission__item__name_en", "submission__location__name")
+    readonly_fields = ("submission", "user", "confirmed_at")
 
     def has_add_permission(self, request):
         return False

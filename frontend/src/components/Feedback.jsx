@@ -19,9 +19,9 @@ export function ErrorAlert({ message, onRetry }) {
   if (!message) return null;
   return (
     <Alert variant="destructive">
-      <AlertCircle size={18} strokeWidth={2} className="mt-0.5 shrink-0" />
-      <div className="flex-1 space-y-2">
-        <p className="font-medium">{message}</p>
+      <AlertCircle size={18} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="font-medium break-words">{message}</p>
         {onRetry && (
           <Button variant="outline" size="sm" onClick={onRetry} className="bg-background">
             {t("common.tryAgain")}
@@ -34,13 +34,17 @@ export function ErrorAlert({ message, onRetry }) {
 
 export function EmptyState({ title, description, action }) {
   return (
-    <Card className="flex flex-col items-center justify-center p-10 text-center">
-      <div className="mb-3 rounded-full bg-muted p-3 text-muted-foreground">
+    <Card className="flex flex-col items-center justify-center px-6 py-10 text-center">
+      <div className="mb-3 rounded-full bg-muted p-3 text-muted-foreground" aria-hidden="true">
         <Inbox size={24} strokeWidth={2} />
       </div>
       <h3 className="text-base font-semibold text-foreground">{title}</h3>
-      {description && <p className="mt-1 max-w-md text-sm text-muted-foreground">{description}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      {description && <p className="mt-1 max-w-md text-sm leading-relaxed text-muted-foreground">{description}</p>}
+      {action && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {action}
+        </div>
+      )}
     </Card>
   );
 }

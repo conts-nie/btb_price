@@ -1,0 +1,24 @@
+flowchart TD
+    A([Start]) --> B[Moderator opens review queue]
+    B --> C[Select pending submission]
+    C --> D{Edit needed?}
+    D -- Yes --> E[Edit item, category, location, price, date]
+    E --> F[Re-evaluate flags]
+    F --> G
+    D -- No --> G{Decision}
+    G -- Reject --> H[price_status=rejected, status=rejected]
+    G -- Approve --> I{Item linked?}
+    I -- No --> J[409: link or create item first]
+    J --> E
+    I -- Yes --> K{Flagged and not confirmed?}
+    K -- Yes --> L[409: confirm_flagged required]
+    L --> G
+    K -- No --> M[Lock Item then PriceSubmission]
+    M --> N[Demote old current price to outdated]
+    N --> O[Set new row current, verified_by, verified_at]
+    O --> P[Approve suggested place if any]
+    H --> Q[Save ModerationReview]
+    P --> Q
+    Q --> R[Mark staff notifications read]
+    R --> S[Notify submitter]
+    S --> T([End])

@@ -1,0 +1,54 @@
+flowchart LR
+    V["Visitor"]
+    C["Contributor"]
+    M["Moderator / Admin"]
+    T["Telegram Bot"]
+
+    P1(("1.0 Manage Users"))
+    P2(("2.0 Manage Items"))
+    P3(("3.0 Manage Price Submissions"))
+    P4(("4.0 Browse Prices and Fair-Price Check"))
+    P5(("5.0 Manage Notifications"))
+
+    D1[("D1 Users")]
+    D2[("D2 Phone Verifications")]
+    D3[("D3 Catalog: categories, units, items, areas, locations")]
+    D4[("D4 Price Submissions, Photos, Reviews")]
+    D5[("D5 Ratings, Likes, Comments, Confirmations")]
+    D6[("D6 Notifications")]
+
+    C -->|"register, login, profile"| P1
+    P1 -->|"user session, profile"| C
+    M -->|"user list filter, toggle active"| P1
+    P1 -->|"user list, result"| M
+    P1 <-->|"user records"| D1
+    P1 <-->|"verification records"| D2
+    P1 -->|"token, code request"| T
+    T -->|"phone contact"| P1
+
+    M -->|"item, category, unit, area, location data"| P2
+    P2 -->|"catalog lists, results"| M
+    C -->|"item rating"| P2
+    P2 <-->|"catalog records"| D3
+    P2 -->|"rating records"| D5
+
+    C -->|"price, item or suggested name, location, photo"| P3
+    P3 -->|"submission status, my submissions"| C
+    M -->|"edit, approve, reject, reverify"| P3
+    P3 -->|"review queue, price history"| M
+    P3 <-->|"submissions, photos, reviews"| D4
+    P3 -->|"place and item lookup"| D3
+    P3 -->|"submitter check"| D1
+    P3 -->|"new submission, review result"| P5
+
+    V -->|"search, filter, price to check"| P4
+    P4 -->|"items, 90-day stats, fair verdict"| V
+    C -->|"like, comment, confirm price"| P4
+    P4 --> D5
+    P4 -->|"approved prices"| D4
+    P4 -->|"items"| D3
+
+    P5 <-->|"notification records"| D6
+    P5 -->|"alerts, unread badge"| M
+    P5 -->|"alerts, unread badge"| C
+    P5 -->|"recipient lookup"| D1

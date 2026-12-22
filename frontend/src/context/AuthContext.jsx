@@ -1,32 +1,33 @@
 import { createContext, useCallback, useEffect, useMemo, useState } from "react";
-import { getMe, loginUser, logoutUser, registerUser } from "../api/auth";
-import { TOKEN_STORAGE_KEY } from "../api/client";
+import {
+  confirmRegistration as confirmRegistrationApi,
+  getMe,
+  loginUser,
+  logoutUser,
+  startRegistration as startRegistrationApi,
+} from "../api/auth";
+import { ensureCsrfToken, setCsrfToken, setSessionActive } from "../api/client";
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY));
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)));
+  const [loading, setLoading] = useState(true);
 
   const clearSession = useCallback(() => {
-    localStorage.removeItem(TOKEN_STORAGE_KEY);
-    setToken(null);
+    setSessionActive(false);
     setUser(null);
   }, []);
 
   const refreshUser = useCallback(async () => {
-    if (!localStorage.getItem(TOKEN_STORAGE_KEY)) {
-      setUser(null);
-      setLoading(false);
-      return null;
-    }
     try {
       const profile = await getMe();
+      setSessionActive(true);
       setUser(profile);
       return profile;
     } catch {
       clearSession();
+      await ensureCsrfToken().catch(() => {});
       return null;
     } finally {
       setLoading(false);
@@ -44,55 +45,55 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   const login = useCallback(async (credentials) => {
+    await ensureCsrfToken();
     const data = await loginUser(credentials);
-    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-    setToken(data.token);
+    if (data?.csrfToken) setCsrfToken(data.csrfToken);
+    setSessionActive(true);
     setUser(data.user);
     return data.user;
   }, []);
 
-  const register = useCallback(async (payload) => {
-    const data = await registerUser(payload);
-    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-    setToken(data.token);
+  const startRegistration = useCallback(async (payload) => {
+    await ensureCsrfToken();
+    return startRegistrationApi(payload);
+  }, []);
+
+  const confirmRegistration = useCallback(async (code) => {
+    await ensureCsrfToken();
+    const data = await confirmRegistrationApi(code);
+    if (data?.csrfToken) setCsrfToken(data.csrfToken);
+    setSessionActive(true);
     setUser(data.user);
     return data.user;
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
-        await logoutUser();
-      }
+      await logoutUser();
     } catch {
-      // Clear local state even if the token was already invalidated server-side.
+      // Clear local state even if the server session already expired.
     } finally {
       clearSession();
+      await ensureCsrfToken(true).catch(() => {});
     }
   }, [clearSession]);
-
-  const updateToken = useCallback((nextToken) => {
-    if (!nextToken) return;
-    localStorage.setItem(TOKEN_STORAGE_KEY, nextToken);
-    setToken(nextToken);
-  }, []);
 
   const value = useMemo(
     () => ({
       user,
-      token,
       loading,
-      isAuthenticated: Boolean(user && token),
+      isAuthenticated: Boolean(user),
       isModerator: Boolean(user?.is_moderator || user?.is_superuser || user?.role === "admin"),
       canSubmitPrices: Boolean(user?.can_submit_prices || user?.phone_verified || user?.is_moderator),
+      canBookDrivers: Boolean(user?.can_book_drivers || user?.phone_verified || user?.is_moderator),
       login,
-      register,
+      startRegistration,
+      confirmRegistration,
       logout,
       refreshUser,
       setUser,
-      updateToken,
     }),
-    [user, token, loading, login, register, logout, refreshUser, updateToken]
+    [user, loading, login, startRegistration, confirmRegistration, logout, refreshUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

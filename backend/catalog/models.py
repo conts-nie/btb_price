@@ -1,4 +1,7 @@
+from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models import Q
 
 
 class Category(models.Model):
@@ -80,3 +83,28 @@ class Location(models.Model):
         if self.google_place_id:
             url += f"&destination_place_id={self.google_place_id}"
         return url
+
+
+class ItemRating(models.Model):
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="ratings")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="item_ratings"
+    )
+    stars = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["item"])]
+        constraints = [
+            models.UniqueConstraint(fields=["item", "user"], name="one_rating_per_user_item"),
+            models.CheckConstraint(
+                condition=Q(stars__gte=1, stars__lte=5),
+                name="item_rating_stars_1_to_5",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.item.name_en}: {self.stars}★ by {self.user}"

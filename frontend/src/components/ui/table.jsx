@@ -19,8 +19,17 @@ const alertVariants = cva(
   }
 );
 
-export function Alert({ className, variant, ...props }) {
-  return <div role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
+export function Alert({ className, variant, role, ...props }) {
+  const isUrgent = variant === "destructive" || variant === "warning";
+  const resolvedRole = role || (isUrgent ? "alert" : "status");
+  return (
+    <div
+      role={resolvedRole}
+      aria-live={resolvedRole === "status" ? "polite" : undefined}
+      className={cn(alertVariants({ variant }), className)}
+      {...props}
+    />
+  );
 }
 
 export function Table({ className, ...props }) {

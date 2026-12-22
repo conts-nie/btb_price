@@ -2,7 +2,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, F, Max, Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
@@ -15,9 +15,18 @@ from accounts.notifications import notify_new_comment
 from accounts.permissions import IsModerator
 from catalog.models import Item
 
-from .models import PriceComment, PriceLike, PriceSubmission, SubmissionPhoto
+from .freshness import annotate_price_confirmations, filter_by_freshness
+from .models import (
+    ModerationReview,
+    PriceComment,
+    PriceConfirmation,
+    PriceLike,
+    PriceSubmission,
+    SubmissionPhoto,
+)
 from .quality import evaluate_flags
 from .serializers import (
+    AdminPriceRecordSerializer,
     EditSubmissionSerializer,
     LatestPriceSerializer,
     PriceCommentSerializer,
@@ -26,7 +35,15 @@ from .serializers import (
     RejectSerializer,
     SubmitPriceSerializer,
 )
-from .services import AlreadyReviewed, Flagged, ItemRequired, review_submission as apply_review
+from .services import (
+    AlreadyReviewed,
+    Flagged,
+    ItemRequired,
+    NotCurrentPrice,
+    confirm_price as record_price_confirmation,
+    reverify_price as apply_reverify,
+    review_submission as apply_review,
+)
 from .stats import approved_prices, fair_price, summarize
 
 Status = PriceSubmission.Status
@@ -62,33 +79,88 @@ class MySubmissionsView(generics.ListAPIView):
         return queryset
 
 
+class MySubmissionVisibilityView(APIView):
+    """Owner-only toggle to hide or show their own approved price report publicly."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        submission = get_object_or_404(
+            PriceSubmission.objects.select_related("item", "item__category", "category", "location")
+            .prefetch_related("photos", "reviews"),
+            pk=pk,
+        )
+        if submission.user_id != request.user.pk:
+            return Response(
+                {"detail": "You can only change visibility for your own price reports."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if submission.status != Status.APPROVED:
+            return Response(
+                {"detail": "Only approved price reports can be hidden or shown."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        hidden = request.data.get("hidden") if isinstance(request.data, dict) else None
+        if not isinstance(hidden, bool):
+            return Response(
+                {"hidden": ["Must be a boolean (true or false)."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if submission.is_hidden_by_owner != hidden:
+            submission.is_hidden_by_owner = hidden
+            submission.save(update_fields=["is_hidden_by_owner"])
+        return Response(PriceSubmissionSerializer(submission, context={"request": request}).data)
+
+
 class ReviewQueueView(generics.ListAPIView):
-    """Moderators see pending prices, oldest first. ?status=approved|rejected|pending, ?outlier=true, ?filter=all|flagged|item|place"""
+    """Moderators see pending prices oldest first, and approved/rejected prices latest first.
+    ?status=approved|rejected|pending, ?outlier=true, ?filter=all|flagged|outlier|duplicate|item|place
+    """
 
     serializer_class = QueueSerializer
     permission_classes = [IsModerator]
 
     def get_queryset(self):
         status_filter = self.request.query_params.get("status", Status.PENDING)
-        queryset = (
+        queryset = annotate_price_confirmations(
             PriceSubmission.objects.select_related(
-                "item", "item__category", "category", "location", "location__area", "user"
+                "item", "item__category", "category", "location", "location__area", "user", "verified_by"
             )
-            .prefetch_related("photos", "reviews")
-            .order_by("created_at")
+            .prefetch_related(
+                "photos",
+                Prefetch(
+                    "reviews",
+                    queryset=ModerationReview.objects.select_related("reviewer").order_by("-reviewed_at"),
+                ),
+            )
         )
         if status_filter in Status.values:
             queryset = queryset.filter(status=status_filter)
+        price_status_filter = self.request.query_params.get("price_status")
+        if price_status_filter in PriceSubmission.PriceStatus.values:
+            queryset = queryset.filter(price_status=price_status_filter)
+        freshness_filter = self.request.query_params.get("freshness")
+        if freshness_filter:
+            queryset = filter_by_freshness(queryset, freshness_filter)
         if self.request.query_params.get("outlier") == "true":
             queryset = queryset.filter(is_outlier=True)
         queue_filter = self.request.query_params.get("filter")
         if queue_filter == "flagged":
             queryset = queryset.filter(Q(is_outlier=True) | Q(is_duplicate=True))
+        elif queue_filter == "outlier":
+            queryset = queryset.filter(is_outlier=True)
+        elif queue_filter == "duplicate":
+            queryset = queryset.filter(is_duplicate=True)
         elif queue_filter == "item":
             queryset = queryset.filter(item__isnull=True)
         elif queue_filter == "place":
             queryset = queryset.filter(location__is_approved=False)
-        return queryset
+
+        if status_filter in (Status.APPROVED, Status.REJECTED):
+            return queryset.annotate(
+                last_reviewed_at=Max("reviews__reviewed_at")
+            ).order_by(F("last_reviewed_at").desc(nulls_last=True), "-created_at", "-id")
+        return queryset.order_by("created_at", "id")
 
 
 def review_submission(request, pk, decision, reason="", confirm_flagged=False):
@@ -122,7 +194,10 @@ class ApproveView(APIView):
 
     def post(self, request, pk):
         confirm = request.data.get("confirm_flagged") in (True, "true", "True", "1", 1)
-        return review_submission(request, pk, Status.APPROVED, confirm_flagged=confirm)
+        reason = str(request.data.get("reason") or "").strip()[:500]
+        return review_submission(
+            request, pk, Status.APPROVED, reason=reason, confirm_flagged=confirm
+        )
 
 
 class RejectView(APIView):
@@ -132,6 +207,33 @@ class RejectView(APIView):
         serializer = RejectSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return review_submission(request, pk, Status.REJECTED, serializer.validated_data["reason"])
+
+
+class ReverifyPriceView(APIView):
+    """Moderator-only action to refresh verification timestamp on a current approved price."""
+
+    permission_classes = [IsModerator]
+
+    def post(self, request, pk):
+        reason = str(request.data.get("reason") or "").strip()[:500]
+        try:
+            apply_reverify(pk, request.user, reason=reason)
+        except PriceSubmission.DoesNotExist:
+            raise Http404
+        except NotCurrentPrice:
+            return Response(
+                {"detail": "Only an active current approved price can be re-verified."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        submission = (
+            annotate_price_confirmations(
+                PriceSubmission.objects.select_related(
+                    "item", "location", "location__area", "user", "verified_by"
+                )
+            )
+            .get(pk=pk)
+        )
+        return Response(AdminPriceRecordSerializer(submission, context={"request": request}).data)
 
 
 class EditSubmissionView(APIView):
@@ -174,14 +276,17 @@ class EditSubmissionView(APIView):
         return Response(QueueSerializer(submission, context={"request": request}).data)
 
 
-def _approved_public_queryset():
-    return (
-        PriceSubmission.objects.filter(
-            status=Status.APPROVED,
-            is_outlier=False,
-            is_duplicate=False,
-            item__isnull=False,
-        )
+def _approved_public_queryset(include_hidden=False):
+    filters = {
+        "status": Status.APPROVED,
+        "is_outlier": False,
+        "is_duplicate": False,
+        "item__isnull": False,
+    }
+    if not include_hidden:
+        filters["is_hidden_by_owner"] = False
+    return annotate_price_confirmations(
+        PriceSubmission.objects.filter(**filters)
         .select_related("item", "item__category", "item__unit", "location", "location__area")
         .prefetch_related(
             Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
@@ -204,39 +309,67 @@ class LatestPricesView(APIView):
         limit = max(1, min(limit, 20))
         rows = list(_approved_public_queryset().order_by("-created_at")[:limit])
         liked_ids = set()
+        confirmed_ids = set()
         if request.user.is_authenticated and rows:
+            row_ids = [row.pk for row in rows]
             liked_ids = set(
                 PriceLike.objects.filter(
-                    user=request.user, submission_id__in=[row.pk for row in rows]
+                    user=request.user, submission_id__in=row_ids
+                ).values_list("submission_id", flat=True)
+            )
+            confirmed_ids = set(
+                PriceConfirmation.objects.filter(
+                    user=request.user, submission_id__in=row_ids
                 ).values_list("submission_id", flat=True)
             )
         return Response(
             LatestPriceSerializer(
-                rows, many=True, context={"request": request, "liked_ids": liked_ids}
+                rows,
+                many=True,
+                context={"request": request, "liked_ids": liked_ids, "confirmed_ids": confirmed_ids},
             ).data
         )
 
 
 class PriceDetailView(APIView):
-    """Public detail for a single approved, non-flagged price."""
+    """Public detail for a single approved, non-flagged price.
+
+    Owner-hidden reports return 404 to non-owners and non-staff.
+    """
 
     permission_classes = [AllowAny]
 
     def get(self, request, pk):
-        submission = get_object_or_404(_approved_public_queryset(), pk=pk)
+        submission = get_object_or_404(_approved_public_queryset(include_hidden=True), pk=pk)
+        if submission.is_hidden_by_owner:
+            user = request.user
+            can_view_hidden = bool(
+                user.is_authenticated
+                and (
+                    submission.user_id == user.pk
+                    or user.is_staff
+                    or getattr(user, "is_moderator", False)
+                )
+            )
+            if not can_view_hidden:
+                raise Http404
         liked_ids = set()
+        confirmed_ids = set()
         if request.user.is_authenticated:
             if PriceLike.objects.filter(user=request.user, submission=submission).exists():
                 liked_ids.add(submission.pk)
+            if PriceConfirmation.objects.filter(user=request.user, submission=submission).exists():
+                confirmed_ids.add(submission.pk)
         return Response(
             LatestPriceSerializer(
-                submission, context={"request": request, "liked_ids": liked_ids}
+                submission,
+                context={"request": request, "liked_ids": liked_ids, "confirmed_ids": confirmed_ids},
             ).data
         )
 
 
 class TogglePriceLikeView(APIView):
-    """Authenticated users toggle a like on an approved, non-flagged price."""
+    """Authenticated users toggle a like on an approved, non-flagged, visible price."""
 
     permission_classes = [IsAuthenticated]
 
@@ -247,6 +380,7 @@ class TogglePriceLikeView(APIView):
             status=Status.APPROVED,
             is_outlier=False,
             is_duplicate=False,
+            is_hidden_by_owner=False,
         )
         like, created = PriceLike.objects.get_or_create(submission=submission, user=request.user)
         if not created:
@@ -254,8 +388,32 @@ class TogglePriceLikeView(APIView):
         return Response({"liked": created, "like_count": submission.likes.count()})
 
 
+class ConfirmPriceView(APIView):
+    """Authenticated users confirm that a visible current price is still correct (once per record)."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "confirm"
+
+    def post(self, request, pk):
+        try:
+            created, count, latest = record_price_confirmation(pk, request.user)
+        except PriceSubmission.DoesNotExist:
+            raise Http404
+        payload = {
+            "confirmed": created,
+            "confirmed_by_me": True,
+            "confirmation_count": count,
+            "last_confirmed_at": latest.isoformat() if latest else None,
+        }
+        if not created:
+            payload["detail"] = "You have already confirmed this price."
+            return Response(payload, status=status.HTTP_409_CONFLICT)
+        return Response(payload, status=status.HTTP_201_CREATED)
+
+
 class PriceCommentListCreateView(APIView):
-    """GET: public list of comments on an approved price. POST: authenticated user adds a comment."""
+    """GET: public list of comments on a visible approved price. POST: authenticated user adds a comment."""
 
     permission_classes = [IsAuthenticatedOrReadOnly]
 
@@ -266,6 +424,7 @@ class PriceCommentListCreateView(APIView):
             status=Status.APPROVED,
             is_outlier=False,
             is_duplicate=False,
+            is_hidden_by_owner=False,
         )
 
     def get(self, request, pk):
@@ -373,14 +532,16 @@ class FairPriceView(APIView):
 
         item = get_object_or_404(Item.objects.select_related("unit"),
                                  pk=ids["item"], is_active=True)
-        prices = list(
+        rows = list(
             approved_prices(item.id, ids["area"], ids["location"])
-            .values_list("price_riel", flat=True)
+            .values_list("price_riel", "price_date")
         )
+        prices = [row[0] for row in rows]
+        latest_price_date = max((row[1] for row in rows), default=None)
         return Response({
             "item": item.id,
             "item_name": item.name_en,
             "unit": item.unit.name_en,
             "quoted_price": quoted,
-            **fair_price(prices, quoted),
+            **fair_price(prices, quoted, latest_price_date=latest_price_date),
         })

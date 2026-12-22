@@ -65,7 +65,15 @@ class OutlierTests(QualityBase, TestCase):
         self.approved(4000, 5000, 6000)
         flagged = self.submit(50000)
         self.assertTrue(flagged.is_outlier)
+        self.assertEqual(flagged.status, "pending")
         self.assertIn("extra zero", flagged.flag_note)
+
+    def test_hundred_times_typo_is_explained_and_stays_pending(self):
+        self.approved(4000, 5000, 6000)
+        flagged = self.submit(500000)
+        self.assertTrue(flagged.is_outlier)
+        self.assertEqual(flagged.status, "pending")
+        self.assertIn("100×", flagged.flag_note)
 
     def test_a_missing_zero_is_named(self):
         self.approved(4000, 5000, 6000)
@@ -143,6 +151,26 @@ class DuplicateTests(QualityBase, TestCase):
         self.submit(5000, suggested="Fried noodles")
         self.assertTrue(self.submit(5000, suggested="fried noodles").is_duplicate)
 
+    def test_rejecting_first_report_clears_sibling_duplicate_flag(self):
+        first = self.submit(5000)
+        second = self.submit(5000)
+        self.assertTrue(second.is_duplicate)
+        review_submission(first.pk, self.boss, "rejected", "Unclear photo")
+        second.refresh_from_db()
+        self.assertFalse(second.is_duplicate)
+        self.assertEqual(second.flag_note, "")
+
+    def test_pending_report_edited_to_match_later_approved_report_is_flagged(self):
+        pending = self.submit(6000)
+        later = self.submit(5000)
+        review_submission(later.pk, self.boss, "approved")
+        pending.price_riel = 5000
+        pending.save(update_fields=["price_riel"])
+        evaluate_flags(pending)
+        pending.refresh_from_db()
+        self.assertTrue(pending.is_duplicate)
+        self.assertIn(f"#{later.pk}", pending.flag_note)
+
 
 class ConfirmationTests(QualityBase, TestCase):
     def setUp(self):
@@ -207,10 +235,33 @@ class QualityApiTests(QualityBase, APITestCase):
         refused = self.client.post(f"/api/prices/{pk}/approve/")
         self.assertEqual(refused.status_code, 409)
         self.assertIn("flagged", refused.data["detail"])
-        allowed = self.client.post(f"/api/prices/{pk}/approve/", {"confirm_flagged": True}, format="json")
+        allowed = self.client.post(
+            f"/api/prices/{pk}/approve/",
+            {"confirm_flagged": True, "reason": "Receipt photo verified"},
+            format="json",
+        )
         self.assertEqual(allowed.status_code, 200)
+        self.assertEqual(allowed.data["reviewed_by"], "boss")
+        self.assertEqual(allowed.data["review_reason"], "Receipt photo verified")
+        self.assertIsNotNone(allowed.data["reviewed_at"])
         summary = self.client.get(f"/api/prices/summary/?item={self.item.id}").data
         self.assertEqual(summary["count"], 4)
+
+    def test_queue_separates_outlier_and_duplicate_filters(self):
+        outlier_id = self.send(50000).data["id"]
+        first_id = self.send(5000).data["id"]
+        dup_id = self.send(5000).data["id"]
+        self.assertNotEqual(first_id, dup_id)
+
+        self.client.force_authenticate(self.boss)
+        outliers = self.client.get("/api/prices/queue/?filter=outlier").data["results"]
+        duplicates = self.client.get("/api/prices/queue/?filter=duplicate").data["results"]
+        self.assertEqual([r["id"] for r in outliers], [outlier_id])
+        self.assertEqual([r["id"] for r in duplicates], [dup_id])
+
+        dash = self.client.get("/api/manage/dashboard/").data["queue_counts"]
+        self.assertEqual(dash["outlier"], 1)
+        self.assertEqual(dash["duplicate"], 1)
 
     def test_fixing_the_typo_clears_the_flag(self):
         pk = self.send(50000).data["id"]

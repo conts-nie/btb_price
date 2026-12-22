@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, ChevronRight, PlusCircle } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Loader2, PlusCircle } from "lucide-react";
 import { extractApiError } from "../api/client";
-import { getMySubmissions } from "../api/prices";
+import { getMySubmissions, setMySubmissionVisibility } from "../api/prices";
 import { EmptyState, ErrorAlert, LoadingState } from "../components/Feedback";
+import { PriceDescription } from "../components/PriceDescription";
 import { StatusBadge } from "../components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -35,7 +37,46 @@ export function MySubmissionsPage() {
   const [data, setData] = useState({ count: 0, results: [], next: null, previous: null });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [visibilityError, setVisibilityError] = useState("");
+  const [togglingId, setTogglingId] = useState(null);
   const [lightboxUrl, setLightboxUrl] = useState("");
+
+  const handleToggleVisibility = async (row) => {
+    if (row.status !== "approved" || togglingId === row.id) return;
+    const prevHidden = Boolean(row.is_hidden_by_owner);
+    const nextHidden = !prevHidden;
+
+    setVisibilityError("");
+    setTogglingId(row.id);
+    setData((prev) => ({
+      ...prev,
+      results: prev.results.map((item) =>
+        item.id === row.id ? { ...item, is_hidden_by_owner: nextHidden } : item
+      ),
+    }));
+
+    try {
+      const updated = await setMySubmissionVisibility(row.id, nextHidden);
+      setData((prev) => ({
+        ...prev,
+        results: prev.results.map((item) =>
+          item.id === row.id
+            ? { ...item, is_hidden_by_owner: Boolean(updated?.is_hidden_by_owner) }
+            : item
+        ),
+      }));
+    } catch (err) {
+      setData((prev) => ({
+        ...prev,
+        results: prev.results.map((item) =>
+          item.id === row.id ? { ...item, is_hidden_by_owner: prevHidden } : item
+        ),
+      }));
+      setVisibilityError(extractApiError(err, t("myPrices.visibilityError")).message);
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const loadMine = async () => {
     setLoading(true);
@@ -75,12 +116,14 @@ export function MySubmissionsPage() {
         <Alert variant="success">{t("myPrices.submittedAlert")}</Alert>
       )}
 
-      <div className="inline-flex flex-wrap rounded-lg border border-border bg-muted p-1 gap-1">
+      <div role="tablist" aria-label={t("myPrices.title")} className="inline-flex flex-wrap rounded-lg border border-border bg-muted p-1 gap-1">
         {TABS.map((tab) => (
           <button
             key={tab.key || "all"}
             type="button"
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+            role="tab"
+            aria-selected={status === tab.key}
+            className={`min-h-9 rounded-md px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
               status === tab.key
                 ? "bg-background text-foreground shadow-xs"
                 : "text-muted-foreground hover:text-foreground"
@@ -97,6 +140,7 @@ export function MySubmissionsPage() {
 
       {loading && <LoadingState message={t("myPrices.loading")} />}
       {error && <ErrorAlert message={error} onRetry={loadMine} />}
+      {visibilityError && <ErrorAlert message={visibilityError} />}
 
       {!loading && !error && data.results.length === 0 && (
         <EmptyState
@@ -121,6 +165,7 @@ export function MySubmissionsPage() {
                 <TableHead>{t("common.date")}</TableHead>
                 <TableHead>{t("common.status")}</TableHead>
                 <TableHead>{t("common.photos")}</TableHead>
+                <TableHead>{t("common.actions")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -153,22 +198,104 @@ export function MySubmissionsPage() {
                   </TableCell>
                   <TableCell className="text-muted-foreground">{formatDate(row.price_date)}</TableCell>
                   <TableCell>
-                    <StatusBadge value={row.status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge value={row.status} />
+                      {row.status === "approved" && row.is_hidden_by_owner && (
+                        <Badge variant="secondary">
+                          <EyeOff size={12} strokeWidth={2} aria-hidden="true" />
+                          {t("myPrices.hiddenBadge")}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
-                    {row.photos?.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {row.photos.map((url) => (
-                          <button
-                            key={url}
-                            type="button"
-                            onClick={() => setLightboxUrl(url)}
-                            className="overflow-hidden rounded border border-border transition hover:opacity-90 cursor-pointer"
+                    {(() => {
+                      const hasPhotos = (row.photos?.length || 0) > 0;
+                      const hasDescription = Boolean((row.description || "").trim());
+
+                      if (hasPhotos && hasDescription) {
+                        return (
+                          <div
+                            className="flex flex-col gap-2 sm:flex-row sm:items-start"
+                            data-testid="my-price-media-desc"
                           >
-                            <img src={url} alt={t("myPrices.proofTitle")} className="h-11 w-11 object-cover" />
-                          </button>
-                        ))}
-                      </div>
+                            <div className="flex flex-wrap gap-1.5 shrink-0">
+                              {row.photos.map((url) => (
+                                <button
+                                  key={url}
+                                  type="button"
+                                  onClick={() => setLightboxUrl(url)}
+                                  className="overflow-hidden rounded border border-border transition hover:opacity-90 cursor-pointer"
+                                >
+                                  <img
+                                    src={url}
+                                    alt={t("myPrices.proofTitle")}
+                                    className="h-11 w-11 object-cover"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                            <PriceDescription
+                              text={row.description}
+                              clamp
+                              className="min-w-0 max-w-xs text-xs leading-relaxed text-muted-foreground"
+                            />
+                          </div>
+                        );
+                      }
+
+                      if (hasPhotos) {
+                        return (
+                          <div className="flex flex-wrap gap-1.5">
+                            {row.photos.map((url) => (
+                              <button
+                                key={url}
+                                type="button"
+                                onClick={() => setLightboxUrl(url)}
+                                className="overflow-hidden rounded border border-border transition hover:opacity-90 cursor-pointer"
+                              >
+                                <img
+                                  src={url}
+                                  alt={t("myPrices.proofTitle")}
+                                  className="h-11 w-11 object-cover"
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        );
+                      }
+
+                      if (hasDescription) {
+                        return (
+                          <PriceDescription
+                            text={row.description}
+                            clamp
+                            className="max-w-xs text-xs leading-relaxed text-muted-foreground"
+                          />
+                        );
+                      }
+
+                      return <span className="text-xs text-muted-foreground">—</span>;
+                    })()}
+                  </TableCell>
+                  <TableCell>
+                    {row.status === "approved" ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={togglingId === row.id}
+                        onClick={() => handleToggleVisibility(row)}
+                      >
+                        {togglingId === row.id ? (
+                          <Loader2 size={14} strokeWidth={2} className="animate-spin" />
+                        ) : row.is_hidden_by_owner ? (
+                          <Eye size={14} strokeWidth={2} />
+                        ) : (
+                          <EyeOff size={14} strokeWidth={2} />
+                        )}
+                        {row.is_hidden_by_owner ? t("myPrices.showBtn") : t("myPrices.hideBtn")}
+                      </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">—</span>
                     )}

@@ -158,7 +158,7 @@ export function ManageBannersPage() {
           description={t("manage.banners.emptyDesc")}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
           {banners.map((banner) => (
             <Card key={banner.id} className="overflow-hidden">
               {banner.image_url && (

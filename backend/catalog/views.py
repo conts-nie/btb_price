@@ -1,22 +1,26 @@
 from django.conf import settings
-from django.db.models import Avg, Count, Max, Min, Prefetch, Q
+from django.db import transaction
+from django.db.models import Avg, Count, F, Max, Min, Prefetch, Q
 from django.shortcuts import get_object_or_404
-from rest_framework import generics
+from rest_framework import generics, status
 from rest_framework.exceptions import ValidationError
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from prices.models import PriceLike, SubmissionPhoto
-from prices.serializers import PublicPriceSerializer
+from prices.freshness import annotate_price_confirmations
+from prices.models import PriceConfirmation, PriceLike, PriceSubmission, SubmissionPhoto
+from prices.serializers import PriceHistoryRecordSerializer, PublicPriceSerializer
 from prices.stats import approved_prices, summarize
-from .queries import items_with_prices
+from .queries import get_item_rating_stats, items_with_prices
 
-from .models import Area, Category, Item, Location, Unit
+from .models import Area, Category, Item, ItemRating, Location, Unit
 from .serializers import (
     AreaSerializer,
     CategorySerializer,
     ItemListSerializer,
+    ItemRatingSerializer,
     LocationSerializer,
     UnitSerializer,
 )
@@ -74,8 +78,9 @@ class LocationListView(generics.ListAPIView):
 
 class ItemListView(generics.ListAPIView):
     """
-    Items with their price range.
-    ?category=<id> ?area=<id> ?location=<id> ?search=<text> ?sort=price_asc|price_desc|popular|latest
+    Items with their price range and ratings.
+    ?category=<id> ?area=<id> ?location=<id> ?search=<text>
+    ?sort=price_asc|price_desc|popular|latest|top_rated ?min_rating=<1-5>
     """
 
     serializer_class = ItemListSerializer
@@ -83,12 +88,18 @@ class ItemListView(generics.ListAPIView):
 
     def get_queryset(self):
         request = self.request
+        min_rating = int_param(request, "min_rating")
+        if min_rating is not None and not 1 <= min_rating <= 5:
+            raise ValidationError({"min_rating": "Must be between 1 and 5."})
+        user = request.user if request.user.is_authenticated else None
         return items_with_prices(
             category=int_param(request, "category"),
             area=int_param(request, "area"),
             location=int_param(request, "location"),
             search=request.query_params.get("search", ""),
             sort=request.query_params.get("sort"),
+            user=user,
+            min_rating=min_rating,
         )
 
 
@@ -106,21 +117,72 @@ class ItemDetailView(APIView):
 
         prices = approved_prices(item.id, area, location)
         recent = list(
-            prices.select_related("location", "location__area")
-            .prefetch_related(
-                Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
-            )
-            .annotate(
-                like_count=Count("likes", distinct=True),
-                comment_count=Count("comments", distinct=True),
-            )
-            .order_by("-price_date", "-created_at")[:10]
+            annotate_price_confirmations(
+                prices.select_related("location", "location__area")
+                .prefetch_related(
+                    Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
+                )
+                .annotate(
+                    like_count=Count("likes", distinct=True),
+                    comment_count=Count("comments", distinct=True),
+                )
+            ).order_by("-price_date", "-created_at")[:10]
         )
+
+        # Current & historical approved records (no 90-day cutoff so old prices retain freshness & history).
+        all_approved = PriceSubmission.objects.filter(
+            item_id=item.id,
+            status=PriceSubmission.Status.APPROVED,
+            is_outlier=False,
+            is_duplicate=False,
+            is_hidden_by_owner=False,
+        )
+        if location:
+            all_approved = all_approved.filter(location_id=location)
+        if area:
+            all_approved = all_approved.filter(location__area_id=area)
+
+        current_rows = list(
+            annotate_price_confirmations(
+                all_approved.filter(price_status=PriceSubmission.PriceStatus.CURRENT)
+                .select_related("location", "location__area")
+                .prefetch_related(
+                    Prefetch("photos", queryset=SubmissionPhoto.objects.order_by("uploaded_at"))
+                )
+                .annotate(
+                    like_count=Count("likes", distinct=True),
+                    comment_count=Count("comments", distinct=True),
+                )
+            ).order_by(F("verified_at").desc(nulls_last=True), "-price_date", "-id")
+        )
+
+        history_qs = all_approved.filter(
+            price_status__in=(
+                PriceSubmission.PriceStatus.CURRENT,
+                PriceSubmission.PriceStatus.OUTDATED,
+            )
+        )
+        price_history_count = history_qs.count()
+        history_records = list(
+            annotate_price_confirmations(
+                history_qs.select_related("location", "location__area")
+            ).order_by(F("verified_at").desc(nulls_last=True), "-price_date", "-id")[:50]
+        )
+
         liked_ids = set()
-        if request.user.is_authenticated and recent:
+        confirmed_ids = set()
+        all_ids = {
+            row.pk for row in (*recent, *current_rows, *history_records)
+        }
+        if request.user.is_authenticated and all_ids:
             liked_ids = set(
                 PriceLike.objects.filter(
-                    user=request.user, submission_id__in=[row.pk for row in recent]
+                    user=request.user, submission_id__in=all_ids
+                ).values_list("submission_id", flat=True)
+            )
+            confirmed_ids = set(
+                PriceConfirmation.objects.filter(
+                    user=request.user, submission_id__in=all_ids
                 ).values_list("submission_id", flat=True)
             )
 
@@ -145,6 +207,17 @@ class ItemDetailView(APIView):
             for row in history_rows
         ]
 
+        rating_stats = get_item_rating_stats(item, user=request.user, include_breakdown=True)
+
+        serializer_ctx = {
+            "request": request,
+            "liked_ids": liked_ids,
+            "confirmed_ids": confirmed_ids,
+        }
+        serialized_current = PublicPriceSerializer(
+            current_rows, many=True, context=serializer_ctx
+        ).data
+
         return Response({
             "id": item.id,
             "name_en": item.name_en,
@@ -157,10 +230,43 @@ class ItemDetailView(APIView):
             "unit_name_km": item.unit.name_km,
             "window_days": settings.PRICE_WINDOW_DAYS,
             "summary": summarize(prices),
+            "current_price": serialized_current[0] if serialized_current else None,
+            "current_prices": serialized_current,
             "price_history": price_history,
+            "price_history_records": PriceHistoryRecordSerializer(
+                history_records, many=True, context=serializer_ctx
+            ).data,
+            "price_history_count": price_history_count,
             "recent_prices": PublicPriceSerializer(
                 recent,
                 many=True,
-                context={"request": request, "liked_ids": liked_ids},
+                context=serializer_ctx,
             ).data,
+            **rating_stats,
         })
+
+
+class ItemRatingView(APIView):
+    """Authenticated users create, update, or remove their 1-5 star rating for an active item."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "rate"
+
+    def post(self, request, pk):
+        item = get_object_or_404(Item, pk=pk, is_active=True)
+        serializer = ItemRatingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        stars = serializer.validated_data["stars"]
+        with transaction.atomic():
+            ItemRating.objects.update_or_create(
+                item=item,
+                user=request.user,
+                defaults={"stars": stars},
+            )
+        return Response(get_item_rating_stats(item, user=request.user))
+
+    def delete(self, request, pk):
+        item = get_object_or_404(Item, pk=pk, is_active=True)
+        ItemRating.objects.filter(item=item, user=request.user).delete()
+        return Response(get_item_rating_stats(item, user=request.user))

@@ -1,0 +1,17 @@
+flowchart TD
+    A([Start]) --> B{Logged in and can_submit_prices?}
+    B -- No --> X([Rejected: 401 or 403])
+    B -- Yes --> C[Choose existing item OR category + suggested name]
+    C --> D[Choose existing location OR suggest new place]
+    D --> E[Enter price, currency, date, optional photo]
+    E --> F{Valid? Photo at most 5 MB, JPG/PNG/WebP, submit rate under 30/h}
+    F -- No --> E
+    F -- Yes --> G{New place?}
+    G -- Yes --> H[Create Location with is_approved=false]
+    G -- No --> I[Use existing Location]
+    H --> J[Save PriceSubmission: status=pending]
+    I --> J
+    J --> K[Save SubmissionPhoto]
+    K --> L[Run quality checks: outlier and duplicate flags]
+    L --> M[Notify active moderators]
+    M --> N([End])

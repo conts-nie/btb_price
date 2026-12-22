@@ -1,0 +1,46 @@
+flowchart LR
+    C["Contributor"]
+    M["Moderator / Admin"]
+    T["Telegram Bot"]
+
+    P11(("1.1 Register Account"))
+    P12(("1.2 Verify Phone"))
+    P13(("1.3 Login and Logout"))
+    P14(("1.4 Update Profile and Password"))
+    P15(("1.5 View and Filter Users"))
+    P16(("1.6 Activate or Deactivate User"))
+
+    D1[("D1 Users")]
+    D2[("D2 Phone Verifications")]
+    DS[("D7 Server Session")]
+
+    C -->|"username, phone, password"| P11
+    P11 -->|"validate uniqueness"| D1
+    P11 -->|"create verification, rate-limit check"| D2
+    P11 -->|"pending registration, password hash"| DS
+    P11 -->|"bot link, expiry"| C
+
+    C -->|"6-digit code"| P12
+    T -->|"phone contact, telegram id"| P12
+    P12 -->|"token and code request"| T
+    P12 <-->|"code hash, attempts, used_at"| D2
+    DS -->|"pending registration"| P12
+    P12 -->|"create user, or set phone_verified"| D1
+    P12 -->|"verified, user, CSRF token"| C
+
+    C -->|"phone or username, password"| P13
+    D1 -->|"credentials"| P13
+    P13 -->|"session cookie, user"| C
+    P13 -->|"session"| DS
+
+    C -->|"full name, email, language, new password"| P14
+    P14 <-->|"user record"| D1
+    P14 -->|"updated profile"| C
+
+    M -->|"filter, search"| P15
+    D1 -->|"users and submission counts"| P15
+    P15 -->|"paginated user list"| M
+
+    M -->|"user id"| P16
+    P16 <-->|"is_active"| D1
+    P16 -->|"is_active result, or block error"| M
