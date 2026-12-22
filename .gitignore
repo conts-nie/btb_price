@@ -23,6 +23,7 @@ backend/.venv/
 # Media, staticfiles, backups, and local logs
 media/
 backend/media/
+backend/private_media/
 staticfiles/
 backend/staticfiles/
 backups/
